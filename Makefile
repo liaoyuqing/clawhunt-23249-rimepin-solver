@@ -36,4 +36,4 @@ fmt:
 	cd environment && gofmt -l internal/solve cmd internal/registry internal/verify
 
 clean:
-	rm -rf .eval bench/instances bench/bench-current.json
+	rm -rf bench/instances bench/bench-current.json

@@ -9,6 +9,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
@@ -363,8 +364,63 @@ func overlayReference(repo, armDir string) error {
 	return copyFile(filepath.Join(repo, "solution", "cdcl.go"), filepath.Join(armDir, "internal", "solve", "cdcl.go"))
 }
 
+// applyPatch applies a unified diff inside armDir. armDir lives outside the
+// repository, and GIT_CEILING_DIRECTORIES stops repository discovery at its
+// parent, so `git apply` always interprets patch paths relative to armDir even
+// when the caller runs from inside a git checkout.
 func applyPatch(armDir, patchPath string) cmdResult {
-	return runCmd(armDir, 60*time.Second, "git", "apply", "-p1", "--whitespace=nowarn", patchPath)
+	cmd := exec.Command("git", "apply", "-p1", "--whitespace=nowarn", patchPath)
+	cmd.Dir = armDir
+	cmd.Env = append(os.Environ(), "GIT_CEILING_DIRECTORIES="+filepath.Dir(armDir))
+	var out, errb bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &errb
+	err := cmd.Run()
+	res := cmdResult{stdout: out.String(), stderr: errb.String(), err: err}
+	if err != nil {
+		var ee *exec.ExitError
+		if errors.As(err, &ee) {
+			res.exit = ee.ExitCode()
+		} else {
+			res.exit = -1
+		}
+	}
+	return res
+}
+
+// goFileHashes fingerprints the .go files of a directory so that the grader can
+// prove a patch really changed the tree (a silent no-op apply must never be
+// mistaken for a solved arm).
+func goFileHashes(dir string) map[string]string {
+	out := map[string]string{}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return out
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") {
+			continue
+		}
+		b, rerr := os.ReadFile(filepath.Join(dir, e.Name()))
+		if rerr != nil {
+			continue
+		}
+		sum := sha256.Sum256(b)
+		out[e.Name()] = fmt.Sprintf("%d:%x", len(b), sum)
+	}
+	return out
+}
+
+func sameHashes(a, b map[string]string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, v := range a {
+		if b[k] != v {
+			return false
+		}
+	}
+	return true
 }
 
 func sanitizeID(s string) string {
@@ -432,13 +488,18 @@ func runEval(repo, arm, cand string, rounds, warmup int, quick bool) (int, error
 		fmt.Print("\n")
 	}
 
-	evDir := filepath.Join(repo, ".eval")
+	// Grader working trees live outside the repository. This keeps `git apply`
+	// from discovering an enclosing repository and reinterpreting patch paths,
+	// and it keeps the checked-out tree untouched apart from evidence/ and
+	// bench/rounds.csv.
+	evDir := filepath.Join(os.TempDir(), fmt.Sprintf("rimepin-eval-%d", os.Getpid()))
 	if err := os.RemoveAll(evDir); err != nil {
 		return 1, err
 	}
 	if err := os.MkdirAll(evDir, 0o755); err != nil {
 		return 1, err
 	}
+	defer os.RemoveAll(evDir)
 	envSrc := filepath.Join(repo, "environment")
 	baseDir := filepath.Join(evDir, "base")
 	armDir := filepath.Join(evDir, "arm")
@@ -474,8 +535,13 @@ func runEval(repo, arm, cand string, rounds, warmup int, quick bool) (int, error
 		if _, err := os.Stat(patchUsed); err != nil {
 			return 1, fmt.Errorf("candidate patch not readable: %v", err)
 		}
+		beforeHashes := goFileHashes(filepath.Join(armDir, "internal", "solve"))
 		r := applyPatch(armDir, patchUsed)
 		logf("apply candidate patch: exit=%d %s", r.exit, strings.TrimSpace(r.stderr))
+		if r.exit == 0 && sameHashes(beforeHashes, goFileHashes(filepath.Join(armDir, "internal", "solve"))) {
+			r.exit = 3
+			r.stderr = "git apply reported success but internal/solve was not changed" + r.stderr
+		}
 		if r.exit != 0 {
 			ev := map[string]any{
 				"arm": arm, "score": 0, "pass": false,
@@ -558,10 +624,7 @@ func runEval(repo, arm, cand string, rounds, warmup int, quick bool) (int, error
 	baseGen := filepath.Join(binBase, "genregistry")
 
 	// ---- generate the fixed benchmark instances with the trusted baseline generator ----
-	instDir := filepath.Join(repo, "bench", "instances")
-	if err := os.RemoveAll(instDir); err != nil {
-		return 1, err
-	}
+	instDir := filepath.Join(evDir, "instances")
 	genRes := runCmd(repo, 300*time.Second, baseGen, "-seeds", filepath.Join(repo, "bench", "seeds.json"), "-out", instDir)
 	logf("generate benchmark instances: exit=%d", genRes.exit)
 	if genRes.exit != 0 {
@@ -858,9 +921,13 @@ func runMutants(repo, evDir, envSrc, suitePath string) ([]mutantResult, bool, er
 			return nil, false, err
 		}
 		patch := filepath.Join(repo, "tests", "mutants", m.Patch)
+		beforeHashes := goFileHashes(filepath.Join(dir, "internal", "solve"))
 		ar := applyPatch(dir, patch)
 		if ar.exit != 0 {
 			return nil, false, fmt.Errorf("mutant %s: patch does not apply: %s", m.ID, truncate(ar.output(), 800))
+		}
+		if sameHashes(beforeHashes, goFileHashes(filepath.Join(dir, "internal", "solve"))) {
+			return nil, false, fmt.Errorf("mutant %s: patch had no effect on internal/solve (git apply exit 0)", m.ID)
 		}
 		if err := copyFile(suitePath, filepath.Join(dir, "internal", "solve", hiddenTestBase)); err != nil {
 			return nil, false, err
