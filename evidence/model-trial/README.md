@@ -29,15 +29,16 @@ delivered repository and its final benchmark by the grader below.
 
 ## Independent scoring by the delivered grader
 
-Command (on a copy of the delivered repository with this `final.patch` in `evidence/model-trial/`):
+Command (run inside a clean `.git` clone of the delivered repository; the trial patch sits at the same relative path):
 
 ```sh
 make eval ARM=candidate CAND=evidence/model-trial/final.patch
 ```
 
-The grader copies a clean starter, applies the patch, runs scope/import checks, gofmt, go vet, the hidden contract suite,
-the race detector, fresh unpublished seeds, the two-warm-up + seven-round alternating benchmark, and the test-quality
-experiments (candidate-added tests on the starter and on the three wrong variants). Results:
+The grader copies a clean starter into a temporary directory outside the repository, applies the patch there, runs
+scope/import checks, gofmt, go vet, the hidden contract suite, the race detector, fresh unpublished seeds, the
+two-warm-up + seven-round alternating benchmark, and the test-quality experiments (candidate-added tests on the
+starter and on the three wrong variants). Results of the post-fix run:
 
 | Component | Result |
 | --- | --- |
@@ -53,10 +54,10 @@ Seven-round alternating medians versus the clean starter in the same run:
 
 | Gate | Starter | Model arm | Ratio | Threshold | Pass |
 | --- | ---: | ---: | ---: | ---: | --- |
-| SAT total | 14.483 s | 0.777 s | 0.0537 | <= 0.12 | true |
-| SAT slowest instance | 1.083 s | 0.061 s | 0.0564 | <= 0.20 | true |
-| UNSAT total | 11.262 s | 0.355 s | 0.0315 | <= 0.08 | true |
-| UNSAT slowest instance | 1.622 s | 0.051 s | 0.0313 | <= 0.15 | true |
+| SAT total | 18.201 s | 0.849 s | 0.0467 | <= 0.12 | true |
+| SAT slowest instance | 1.403 s | 0.066 s | 0.0469 | <= 0.20 | true |
+| UNSAT total | 13.736 s | 0.436 s | 0.0318 | <= 0.08 | true |
+| UNSAT slowest instance | 2.110 s | 0.062 s | 0.0292 | <= 0.15 | true |
 
 All measured answers valid = true; RSS within 512 MiB = true; measured rounds = 7, warm-up rounds = 2.
 
@@ -67,7 +68,7 @@ Captured failing tests of the candidate-added suite on the three wrong variants:
 - m3-atmostone-missing: TestAtMostOneVersionEssentialAcrossPackagePositions, TestDependencyAndConflictTransitivity
 
 So the strong-model attempt passes the delivered task outright (100/100) with independently measured performance ratios
-of 0.0537 (SAT total), 0.0564 (SAT slowest), 0.0315 (UNSAT total) and 0.0313 (UNSAT slowest).
+of 0.0467 (SAT total), 0.0469 (SAT slowest), 0.0318 (UNSAT total) and 0.0292 (UNSAT slowest).
 
 Files: `score.json` (full grader result = `evidence/candidate.json` of that run), `eval.log` (build/test/log tail of that run),
 `rounds.csv` (raw timing rows of that run).

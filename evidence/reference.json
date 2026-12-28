@@ -72,172 +72,172 @@
     },
     "instances": [
       {
-        "arm_ns": 177199610,
+        "arm_ns": 78088190,
         "id": "sat-01",
         "kind": "sat",
-        "starter_ns": 2415965885
+        "starter_ns": 1712335327
       },
       {
-        "arm_ns": 126519227,
+        "arm_ns": 62673532,
         "id": "sat-02",
         "kind": "sat",
-        "starter_ns": 2383019545
+        "starter_ns": 1471483692
       },
       {
-        "arm_ns": 109841954,
+        "arm_ns": 57786397,
         "id": "sat-03",
         "kind": "sat",
-        "starter_ns": 2235606123
+        "starter_ns": 1290638204
       },
       {
-        "arm_ns": 121228177,
+        "arm_ns": 59303224,
         "id": "sat-04",
         "kind": "sat",
-        "starter_ns": 1716735460
+        "starter_ns": 936224491
       },
       {
-        "arm_ns": 114892912,
+        "arm_ns": 65830389,
         "id": "sat-05",
         "kind": "sat",
-        "starter_ns": 1447972245
+        "starter_ns": 890592259
       },
       {
-        "arm_ns": 114127936,
+        "arm_ns": 85720551,
         "id": "sat-06",
         "kind": "sat",
-        "starter_ns": 1606827755
+        "starter_ns": 944237924
       },
       {
-        "arm_ns": 113630902,
+        "arm_ns": 66682808,
         "id": "sat-07",
         "kind": "sat",
-        "starter_ns": 1671053651
+        "starter_ns": 860915774
       },
       {
-        "arm_ns": 104837236,
+        "arm_ns": 67248179,
         "id": "sat-08",
         "kind": "sat",
-        "starter_ns": 2201557550
+        "starter_ns": 745817759
       },
       {
-        "arm_ns": 107655951,
+        "arm_ns": 72725819,
         "id": "sat-09",
         "kind": "sat",
-        "starter_ns": 2237346606
+        "starter_ns": 1034048792
       },
       {
-        "arm_ns": 97465093,
+        "arm_ns": 91752729,
         "id": "sat-10",
         "kind": "sat",
-        "starter_ns": 1834181407
+        "starter_ns": 1248011050
       },
       {
-        "arm_ns": 114331110,
+        "arm_ns": 79222720,
         "id": "sat-11",
         "kind": "sat",
-        "starter_ns": 1813683936
+        "starter_ns": 1115437128
       },
       {
-        "arm_ns": 131392880,
+        "arm_ns": 82808011,
         "id": "sat-12",
         "kind": "sat",
-        "starter_ns": 2041863987
+        "starter_ns": 901853485
       },
       {
-        "arm_ns": 114756137,
+        "arm_ns": 72379373,
         "id": "sat-13",
         "kind": "sat",
-        "starter_ns": 1633471783
+        "starter_ns": 892735848
       },
       {
-        "arm_ns": 108733944,
+        "arm_ns": 73997813,
         "id": "sat-14",
         "kind": "sat",
-        "starter_ns": 2033476735
+        "starter_ns": 958804188
       },
       {
-        "arm_ns": 97926042,
+        "arm_ns": 67645606,
         "id": "sat-15",
         "kind": "sat",
-        "starter_ns": 1387531413
+        "starter_ns": 955991099
       },
       {
-        "arm_ns": 106304873,
+        "arm_ns": 60915921,
         "id": "sat-16",
         "kind": "sat",
-        "starter_ns": 1478552021
+        "starter_ns": 944701817
       },
       {
-        "arm_ns": 125236407,
+        "arm_ns": 60390088,
         "id": "unsat-01",
         "kind": "unsat",
-        "starter_ns": 2261266392
+        "starter_ns": 1181104068
       },
       {
-        "arm_ns": 107712775,
+        "arm_ns": 63557421,
         "id": "unsat-02",
         "kind": "unsat",
-        "starter_ns": 2107909275
+        "starter_ns": 2025465184
       },
       {
-        "arm_ns": 115957163,
+        "arm_ns": 74411837,
         "id": "unsat-03",
         "kind": "unsat",
-        "starter_ns": 2166434540
+        "starter_ns": 1360513255
       },
       {
-        "arm_ns": 81107821,
+        "arm_ns": 68666536,
         "id": "unsat-04",
         "kind": "unsat",
-        "starter_ns": 2275499581
+        "starter_ns": 1596163897
       },
       {
-        "arm_ns": 105388663,
+        "arm_ns": 74562679,
         "id": "unsat-05",
         "kind": "unsat",
-        "starter_ns": 2829505679
+        "starter_ns": 1377137111
       },
       {
-        "arm_ns": 133275197,
+        "arm_ns": 66845642,
         "id": "unsat-06",
         "kind": "unsat",
-        "starter_ns": 2571277505
+        "starter_ns": 1877944625
       },
       {
-        "arm_ns": 145918754,
+        "arm_ns": 74424882,
         "id": "unsat-07",
         "kind": "unsat",
-        "starter_ns": 4236511366
+        "starter_ns": 2277392423
       },
       {
-        "arm_ns": 152449179,
+        "arm_ns": 75298581,
         "id": "unsat-08",
         "kind": "unsat",
-        "starter_ns": 2863353502
+        "starter_ns": 1584361717
       }
     ],
     "measured": true,
     "measured_rounds": 7,
     "rss_limit_kib": 524288,
     "rss_ok": true,
-    "sat_arm_slow_ns": 177199610,
-    "sat_arm_total_ns": 1860843984,
-    "sat_slow_ratio": 0.0733,
-    "sat_starter_slow_ns": 2415965885,
-    "sat_starter_total_ns": 30138846102,
-    "sat_total_ratio": 0.0617,
+    "sat_arm_slow_ns": 91752729,
+    "sat_arm_total_ns": 1144781262,
+    "sat_slow_ratio": 0.0536,
+    "sat_starter_slow_ns": 1712335327,
+    "sat_starter_total_ns": 16903828837,
+    "sat_total_ratio": 0.0677,
     "thresholds": {
       "sat_slow": 0.2,
       "sat_total": 0.12,
       "unsat_slow": 0.15,
       "unsat_total": 0.08
     },
-    "unsat_arm_slow_ns": 152449179,
-    "unsat_arm_total_ns": 967045959,
-    "unsat_slow_ratio": 0.036,
-    "unsat_starter_slow_ns": 4236511366,
-    "unsat_starter_total_ns": 21311757840,
-    "unsat_total_ratio": 0.0454,
+    "unsat_arm_slow_ns": 75298581,
+    "unsat_arm_total_ns": 558157666,
+    "unsat_slow_ratio": 0.0331,
+    "unsat_starter_slow_ns": 2277392423,
+    "unsat_starter_total_ns": 13280082280,
+    "unsat_total_ratio": 0.042,
     "warmup_rounds": 2
   },
   "quick": false,
