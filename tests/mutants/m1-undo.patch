@@ -1,0 +1,12 @@
+diff --git a/internal/solve/cdcl.go b/internal/solve/cdcl.go
+index 0b91ca0..4575e38 100644
+--- a/internal/solve/cdcl.go
++++ b/internal/solve/cdcl.go
+@@ -274,7 +274,6 @@ func (s *cdclSolver) backtrack(level int) {
+ 		l := s.trail[i]
+ 		v := varOf(l)
+ 		s.polarity[v] = litIsNeg(l)
+-		s.assigns[v] = 0
+ 		s.reasons[v] = -1
+ 		s.levels[v] = 0
+ 		s.heap.insert(v)

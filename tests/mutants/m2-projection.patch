@@ -1,0 +1,13 @@
+diff --git a/internal/solve/cdcl.go b/internal/solve/cdcl.go
+index 0b91ca0..db7565f 100644
+--- a/internal/solve/cdcl.go
++++ b/internal/solve/cdcl.go
+@@ -421,7 +421,7 @@ func (s *cdclSolver) analyze(confl int32) (derivedEmpty bool, err error) {
+ 		bumped = append(bumped, v)
+ 		if s.levels[v] == curLevel {
+ 			counter++
+-		} else if s.levels[v] > 0 {
++		} else if s.levels[v] > 1 {
+ 			learnt = append(learnt, q)
+ 		}
+ 	}

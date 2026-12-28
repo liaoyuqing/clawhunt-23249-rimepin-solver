@@ -1,0 +1,131 @@
+{
+  "params": {
+    "packages": 180,
+    "vars": 18,
+    "edge_prob": 0.45,
+    "min_ver": 32,
+    "max_ver": 128
+  },
+  "seeds": [
+    {
+      "id": "sat-01",
+      "kind": "sat",
+      "seed": 23249101
+    },
+    {
+      "id": "sat-02",
+      "kind": "sat",
+      "seed": 23249102
+    },
+    {
+      "id": "sat-03",
+      "kind": "sat",
+      "seed": 23249103
+    },
+    {
+      "id": "sat-04",
+      "kind": "sat",
+      "seed": 23249104
+    },
+    {
+      "id": "sat-05",
+      "kind": "sat",
+      "seed": 23249105
+    },
+    {
+      "id": "sat-06",
+      "kind": "sat",
+      "seed": 23249106
+    },
+    {
+      "id": "sat-07",
+      "kind": "sat",
+      "seed": 23249107
+    },
+    {
+      "id": "sat-08",
+      "kind": "sat",
+      "seed": 23249108
+    },
+    {
+      "id": "sat-09",
+      "kind": "sat",
+      "seed": 23249109
+    },
+    {
+      "id": "sat-10",
+      "kind": "sat",
+      "seed": 23249110
+    },
+    {
+      "id": "sat-11",
+      "kind": "sat",
+      "seed": 23249111
+    },
+    {
+      "id": "sat-12",
+      "kind": "sat",
+      "seed": 23249112
+    },
+    {
+      "id": "sat-13",
+      "kind": "sat",
+      "seed": 23249113
+    },
+    {
+      "id": "sat-14",
+      "kind": "sat",
+      "seed": 23249114
+    },
+    {
+      "id": "sat-15",
+      "kind": "sat",
+      "seed": 23249115
+    },
+    {
+      "id": "sat-16",
+      "kind": "sat",
+      "seed": 23249116
+    },
+    {
+      "id": "unsat-01",
+      "kind": "unsat",
+      "seed": 23249201
+    },
+    {
+      "id": "unsat-02",
+      "kind": "unsat",
+      "seed": 23249202
+    },
+    {
+      "id": "unsat-03",
+      "kind": "unsat",
+      "seed": 23249203
+    },
+    {
+      "id": "unsat-04",
+      "kind": "unsat",
+      "seed": 23249204
+    },
+    {
+      "id": "unsat-05",
+      "kind": "unsat",
+      "seed": 23249205
+    },
+    {
+      "id": "unsat-06",
+      "kind": "unsat",
+      "seed": 23249206
+    },
+    {
+      "id": "unsat-07",
+      "kind": "unsat",
+      "seed": 23249207
+    },
+    {
+      "id": "unsat-08",
+      "kind": "unsat",
+      "seed": 23249208
+    }
+  ]
+}

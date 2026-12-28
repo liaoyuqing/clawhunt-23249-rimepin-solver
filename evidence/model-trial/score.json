@@ -1,0 +1,302 @@
+{
+  "added_tests": [
+    "internal/solve/solver_contract_test.go"
+  ],
+  "all_tests_pass": true,
+  "arm": "candidate",
+  "blocking": [],
+  "build_exit": 0,
+  "candidate_patch": "evidence/model-trial/final.patch",
+  "components": {
+    "code_quality": 20,
+    "performance": 35,
+    "scope": 15,
+    "style": 10,
+    "test_quality": 20
+  },
+  "forbidden_imports": null,
+  "fresh_detail": [
+    "checked 3 fresh instances"
+  ],
+  "fresh_ok": true,
+  "generated_instances": 24,
+  "gofmt_clean": true,
+  "hidden_tests_pass": true,
+  "measured_rounds": 7,
+  "mutants": [
+    {
+      "id": "m1-undo-assignment",
+      "patch": "m1-undo.patch",
+      "breaks": "backtracking forgets to clear assignments, so stale literals survive after a backjump",
+      "caught": true,
+      "failing_tests": [
+        "TestHiddenAtMostOneVersion",
+        "TestHiddenBudgetExceeded",
+        "TestHiddenDeterminism",
+        "TestHiddenFreshSeeds",
+        "TestHiddenFreshSeeds/fresh-unsat-a",
+        "TestHiddenK4UnsatWithProof"
+      ],
+      "exit": 1
+    },
+    {
+      "id": "m2-projection-level",
+      "patch": "m2-projection.patch",
+      "breaks": "learned-clause projection drops non-UIP literals at decision level 1, producing invalid steps and false UNSAT",
+      "caught": true,
+      "failing_tests": [
+        "TestHiddenFreshSeeds",
+        "TestHiddenFreshSeeds/fresh-unsat-a",
+        "TestHiddenK4UnsatWithProof"
+      ],
+      "exit": 1
+    },
+    {
+      "id": "m3-atmostone-missing",
+      "patch": "m3-atmostone.patch",
+      "breaks": "at-most-one-version clauses are omitted for the second package, letting it install two versions at once",
+      "caught": true,
+      "failing_tests": [
+        "TestHiddenAtMostOneVersion"
+      ],
+      "exit": 1
+    }
+  ],
+  "mutants_starter_passes": true,
+  "pass": true,
+  "performance": {
+    "all_valid": true,
+    "bad": null,
+    "gates": {
+      "sat_slow": true,
+      "sat_total": true,
+      "unsat_slow": true,
+      "unsat_total": true
+    },
+    "instances": [
+      {
+        "arm_ns": 61032871,
+        "id": "sat-01",
+        "kind": "sat",
+        "starter_ns": 983200819
+      },
+      {
+        "arm_ns": 57522976,
+        "id": "sat-02",
+        "kind": "sat",
+        "starter_ns": 1069212372
+      },
+      {
+        "arm_ns": 45194066,
+        "id": "sat-03",
+        "kind": "sat",
+        "starter_ns": 929106766
+      },
+      {
+        "arm_ns": 50184415,
+        "id": "sat-04",
+        "kind": "sat",
+        "starter_ns": 752313772
+      },
+      {
+        "arm_ns": 58618834,
+        "id": "sat-05",
+        "kind": "sat",
+        "starter_ns": 718109334
+      },
+      {
+        "arm_ns": 46518798,
+        "id": "sat-06",
+        "kind": "sat",
+        "starter_ns": 889289721
+      },
+      {
+        "arm_ns": 37456135,
+        "id": "sat-07",
+        "kind": "sat",
+        "starter_ns": 798119758
+      },
+      {
+        "arm_ns": 43361913,
+        "id": "sat-08",
+        "kind": "sat",
+        "starter_ns": 921218199
+      },
+      {
+        "arm_ns": 47812051,
+        "id": "sat-09",
+        "kind": "sat",
+        "starter_ns": 873284239
+      },
+      {
+        "arm_ns": 41199461,
+        "id": "sat-10",
+        "kind": "sat",
+        "starter_ns": 904284215
+      },
+      {
+        "arm_ns": 45690070,
+        "id": "sat-11",
+        "kind": "sat",
+        "starter_ns": 912680806
+      },
+      {
+        "arm_ns": 44786174,
+        "id": "sat-12",
+        "kind": "sat",
+        "starter_ns": 970846990
+      },
+      {
+        "arm_ns": 49039986,
+        "id": "sat-13",
+        "kind": "sat",
+        "starter_ns": 854942626
+      },
+      {
+        "arm_ns": 48721961,
+        "id": "sat-14",
+        "kind": "sat",
+        "starter_ns": 1082951252
+      },
+      {
+        "arm_ns": 52897739,
+        "id": "sat-15",
+        "kind": "sat",
+        "starter_ns": 802033503
+      },
+      {
+        "arm_ns": 47162685,
+        "id": "sat-16",
+        "kind": "sat",
+        "starter_ns": 1021369669
+      },
+      {
+        "arm_ns": 49702267,
+        "id": "unsat-01",
+        "kind": "unsat",
+        "starter_ns": 1320878097
+      },
+      {
+        "arm_ns": 40153092,
+        "id": "unsat-02",
+        "kind": "unsat",
+        "starter_ns": 1344656399
+      },
+      {
+        "arm_ns": 50704167,
+        "id": "unsat-03",
+        "kind": "unsat",
+        "starter_ns": 1342471998
+      },
+      {
+        "arm_ns": 39607765,
+        "id": "unsat-04",
+        "kind": "unsat",
+        "starter_ns": 1548616964
+      },
+      {
+        "arm_ns": 39382340,
+        "id": "unsat-05",
+        "kind": "unsat",
+        "starter_ns": 1361277108
+      },
+      {
+        "arm_ns": 41827434,
+        "id": "unsat-06",
+        "kind": "unsat",
+        "starter_ns": 1321439296
+      },
+      {
+        "arm_ns": 47575155,
+        "id": "unsat-07",
+        "kind": "unsat",
+        "starter_ns": 1622444210
+      },
+      {
+        "arm_ns": 46268720,
+        "id": "unsat-08",
+        "kind": "unsat",
+        "starter_ns": 1400360422
+      }
+    ],
+    "measured": true,
+    "measured_rounds": 7,
+    "rss_limit_kib": 524288,
+    "rss_ok": true,
+    "sat_arm_slow_ns": 61032871,
+    "sat_arm_total_ns": 777200135,
+    "sat_slow_ratio": 0.0564,
+    "sat_starter_slow_ns": 1082951252,
+    "sat_starter_total_ns": 14482964041,
+    "sat_total_ratio": 0.0537,
+    "thresholds": {
+      "sat_slow": 0.2,
+      "sat_total": 0.12,
+      "unsat_slow": 0.15,
+      "unsat_total": 0.08
+    },
+    "unsat_arm_slow_ns": 50704167,
+    "unsat_arm_total_ns": 355220940,
+    "unsat_slow_ratio": 0.0313,
+    "unsat_starter_slow_ns": 1622444210,
+    "unsat_starter_total_ns": 11262144494,
+    "unsat_total_ratio": 0.0315,
+    "warmup_rounds": 2
+  },
+  "quick": false,
+  "race_clean": true,
+  "race_skipped": false,
+  "scope_violations": null,
+  "score": 100,
+  "test_quality": {
+    "points": 20,
+    "added_tests": [
+      "internal/solve/solver_contract_test.go"
+    ],
+    "starter_passes": true,
+    "mutants": [
+      {
+        "id": "m1-undo-assignment",
+        "patch": "m1-undo.patch",
+        "breaks": "backtracking forgets to clear assignments, so stale literals survive after a backjump",
+        "caught": true,
+        "failing_tests": [
+          "TestAtMostOneVersionEssentialAcrossPackagePositions",
+          "TestConflictBudget",
+          "TestDeepBacktrackingSAT",
+          "TestGraphColoringSATWithConflicts",
+          "TestSATAssignmentAndDeterminism",
+          "TestUNSATProofReplay"
+        ],
+        "exit": 1,
+        "detail": "--- FAIL: TestConflictBudget (0.00s)\nFAIL\nFAIL\trimepin/internal/solve\t0.276s\nFAIL"
+      },
+      {
+        "id": "m2-projection-level",
+        "patch": "m2-projection.patch",
+        "breaks": "learned-clause projection drops non-UIP literals at decision level 1, producing invalid steps and false UNSAT",
+        "caught": true,
+        "failing_tests": [
+          "TestSATAssignmentAndDeterminism"
+        ],
+        "exit": 1,
+        "detail": "created by testing.(*T).Run in goroutine 1\n\t/usr/local/go/src/testing/testing.go:1851 +0x413\nFAIL\trimepin/internal/solve\t300.154s\nFAIL"
+      },
+      {
+        "id": "m3-atmostone-missing",
+        "patch": "m3-atmostone.patch",
+        "breaks": "at-most-one-version clauses are omitted for the second package, letting it install two versions at once",
+        "caught": true,
+        "failing_tests": [
+          "TestAtMostOneVersionEssentialAcrossPackagePositions",
+          "TestDependencyAndConflictTransitivity"
+        ],
+        "exit": 1,
+        "detail": "--- PASS: TestConflictBudget (0.00s)\nFAIL\nFAIL\trimepin/internal/solve\t0.130s\nFAIL"
+      }
+    ],
+    "detail": "ok  \trimepin/internal/solve\t0.953s"
+  },
+  "vet_clean": true,
+  "warmup_rounds": 2
+}

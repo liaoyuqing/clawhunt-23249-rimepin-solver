@@ -1,0 +1,1903 @@
+diff --git a/internal/solve/parse.go b/internal/solve/parse.go
+index 1c28eef..6cf56de 100755
+--- a/internal/solve/parse.go
++++ b/internal/solve/parse.go
+@@ -352,6 +352,121 @@ func (p *jparser) parseStringEscaped(start int) (string, error) {
+ 	return "", p.syntax("unterminated string")
+ }
+ 
++const (
++	keyUnknown = iota
++	keyName
++	keyRange
++	keyVersion
++	keyDeps
++	keyConflicts
++	keyPackages
++	keyRoot
++	keyVersions
++)
++
++func keyBytesEqual(b []byte, s string) bool {
++	if len(b) != len(s) {
++		return false
++	}
++	for i := 0; i < len(b); i++ {
++		if b[i] != s[i] {
++			return false
++		}
++	}
++	return true
++}
++
++func keyCodeBytes(b []byte) int {
++	switch len(b) {
++	case 4:
++		if keyBytesEqual(b, "name") {
++			return keyName
++		}
++		if keyBytesEqual(b, "deps") {
++			return keyDeps
++		}
++		if keyBytesEqual(b, "root") {
++			return keyRoot
++		}
++	case 5:
++		if keyBytesEqual(b, "range") {
++			return keyRange
++		}
++	case 7:
++		if keyBytesEqual(b, "version") {
++			return keyVersion
++		}
++	case 8:
++		if keyBytesEqual(b, "packages") {
++			return keyPackages
++		}
++		if keyBytesEqual(b, "versions") {
++			return keyVersions
++		}
++	case 9:
++		if keyBytesEqual(b, "conflicts") {
++			return keyConflicts
++		}
++	}
++	return keyUnknown
++}
++
++func keyCodeString(s string) int {
++	switch s {
++	case "name":
++		return keyName
++	case "range":
++		return keyRange
++	case "version":
++		return keyVersion
++	case "deps":
++		return keyDeps
++	case "conflicts":
++		return keyConflicts
++	case "packages":
++		return keyPackages
++	case "root":
++		return keyRoot
++	case "versions":
++		return keyVersions
++	}
++	return keyUnknown
++}
++
++// parseKey reads an object key without allocating a string in the common case
++// of an escape-free key. Keys containing escapes fall back to parseString so
++// their decoded value is classified exactly as before.
++func (p *jparser) parseKey() (int, error) {
++	p.ws()
++	if p.i >= len(p.b) || p.b[p.i] != '"' {
++		return keyUnknown, p.syntax("expected string")
++	}
++	start := p.i + 1
++	j := start
++	for j < len(p.b) {
++		c := p.b[j]
++		if c == '"' {
++			p.i = j + 1
++			return keyCodeBytes(p.b[start:j]), nil
++		}
++		if c == '\\' {
++			p.i = start - 1
++			s, err := p.parseString()
++			if err != nil {
++				return keyUnknown, err
++			}
++			return keyCodeString(s), nil
++		}
++		if c < 0x20 {
++			p.i = j
++			return keyUnknown, p.syntax("control character in string")
++		}
++		j++
++	}
++	p.i = j
++	return keyUnknown, p.syntax("unterminated string")
++}
++
+ func (p *jparser) parseStringField(what string) (string, error) {
+ 	p.ws()
+ 	if p.i >= len(p.b) || p.b[p.i] != '"' {
+@@ -371,6 +486,9 @@ func (p *jparser) parseReqArray(what string, dst *[]inputReq) error {
+ 		p.i++
+ 		return nil
+ 	}
++	if *dst == nil {
++		*dst = make([]inputReq, 0, 4)
++	}
+ 	for {
+ 		p.ws()
+ 		if p.i >= len(p.b) || p.b[p.i] != '{' {
+@@ -384,7 +502,7 @@ func (p *jparser) parseReqArray(what string, dst *[]inputReq) error {
+ 			return p.schema("requirement needs name and range")
+ 		}
+ 		for {
+-			key, err := p.parseString()
++			key, err := p.parseKey()
+ 			if err != nil {
+ 				return err
+ 			}
+@@ -392,14 +510,14 @@ func (p *jparser) parseReqArray(what string, dst *[]inputReq) error {
+ 				return err
+ 			}
+ 			switch key {
+-			case "name":
++			case keyName:
+ 				v, err := p.parseStringField("name")
+ 				if err != nil {
+ 					return err
+ 				}
+ 				req.Name = v
+ 				haveName = true
+-			case "range":
++			case keyRange:
+ 				v, err := p.parseStringField("range")
+ 				if err != nil {
+ 					return err
+@@ -407,7 +525,7 @@ func (p *jparser) parseReqArray(what string, dst *[]inputReq) error {
+ 				req.Range = v
+ 				haveRange = true
+ 			default:
+-				return p.schema("unknown requirement field " + key)
++				return p.schema("unknown requirement field")
+ 			}
+ 			p.ws()
+ 			if p.i >= len(p.b) {
+@@ -455,7 +573,7 @@ func (p *jparser) parseVersionObj(v *inputVersion) error {
+ 		p.i++
+ 	} else {
+ 		for {
+-			key, err := p.parseString()
++			key, err := p.parseKey()
+ 			if err != nil {
+ 				return err
+ 			}
+@@ -463,23 +581,23 @@ func (p *jparser) parseVersionObj(v *inputVersion) error {
+ 				return err
+ 			}
+ 			switch key {
+-			case "version":
++			case keyVersion:
+ 				sv, err := p.parseStringField("version")
+ 				if err != nil {
+ 					return err
+ 				}
+ 				v.Version = sv
+ 				haveVersion = true
+-			case "deps":
++			case keyDeps:
+ 				if err := p.parseReqArray("deps", &v.Deps); err != nil {
+ 					return err
+ 				}
+-			case "conflicts":
++			case keyConflicts:
+ 				if err := p.parseReqArray("conflicts", &v.Conflicts); err != nil {
+ 					return err
+ 				}
+ 			default:
+-				return p.schema("unknown version field " + key)
++				return p.schema("unknown version field")
+ 			}
+ 			p.ws()
+ 			if p.i >= len(p.b) {
+@@ -514,7 +632,7 @@ func (p *jparser) parsePackageObj(pkg *inputPackage) error {
+ 		p.i++
+ 	} else {
+ 		for {
+-			key, err := p.parseString()
++			key, err := p.parseKey()
+ 			if err != nil {
+ 				return err
+ 			}
+@@ -522,14 +640,14 @@ func (p *jparser) parsePackageObj(pkg *inputPackage) error {
+ 				return err
+ 			}
+ 			switch key {
+-			case "name":
++			case keyName:
+ 				sv, err := p.parseStringField("name")
+ 				if err != nil {
+ 					return err
+ 				}
+ 				pkg.Name = sv
+ 				haveName = true
+-			case "versions":
++			case keyVersions:
+ 				p.ws()
+ 				if p.i >= len(p.b) || p.b[p.i] != '[' {
+ 					return p.schema("versions must be an array")
+@@ -562,7 +680,7 @@ func (p *jparser) parsePackageObj(pkg *inputPackage) error {
+ 				}
+ 				haveVersions = true
+ 			default:
+-				return p.schema("unknown package field " + key)
++				return p.schema("unknown package field")
+ 			}
+ 			p.ws()
+ 			if p.i >= len(p.b) {
+@@ -602,7 +720,7 @@ func decodeInput(raw []byte) (*inputDoc, error) {
+ 		p.i++
+ 	} else {
+ 		for {
+-			key, err := p.parseString()
++			key, err := p.parseKey()
+ 			if err != nil {
+ 				return nil, err
+ 			}
+@@ -610,7 +728,7 @@ func decodeInput(raw []byte) (*inputDoc, error) {
+ 				return nil, err
+ 			}
+ 			switch key {
+-			case "packages":
++			case keyPackages:
+ 				if havePackages {
+ 					return nil, p.schema("duplicate packages field")
+ 				}
+@@ -646,12 +764,12 @@ func decodeInput(raw []byte) (*inputDoc, error) {
+ 					}
+ 				}
+ 				havePackages = true
+-			case "root":
++			case keyRoot:
+ 				if err := p.parseReqArray("root", &doc.Root); err != nil {
+ 					return nil, err
+ 				}
+ 			default:
+-				return nil, p.schema("unknown top-level field " + key)
++				return nil, p.schema("unknown top-level field")
+ 			}
+ 			p.ws()
+ 			if p.i >= len(p.b) {
+@@ -691,19 +809,23 @@ func varOf(l lit32) int     { return int(l >> 1) }
+ func negLit(l lit32) lit32  { return l ^ 1 }
+ func litIsNeg(l lit32) bool { return l&1 == 1 }
+ 
++// depSpec, conflictSpec and rootSpec store the matching versions as the
++// half-open interval [lo, hi) of the target package's ascending version list.
++// A range always selects a contiguous interval, so no per-requirement match
++// slice needs to be materialised.
+ type depSpec struct {
+-	target  int
+-	matches []int // matching version indexes, descending by version
++	target int
++	lo, hi int
+ }
+ 
+ type conflictSpec struct {
+-	target  int
+-	matches []int
++	target int
++	lo, hi int
+ }
+ 
+ type rootSpec struct {
+-	pkg     int
+-	matches []int
++	pkg    int
++	lo, hi int
+ }
+ 
+ type versionInfo struct {
+@@ -717,6 +839,7 @@ type pkgInfo struct {
+ 	name     string
+ 	versions []versionInfo
+ 	asc      []int // version indexes sorted ascending by version
++	ascPos   []int // inverse of asc: ascPos[version index] = position in asc
+ }
+ 
+ type instance struct {
+@@ -737,14 +860,12 @@ func (inst *instance) varOf(pkg, ver int) int {
+ 	return inst.firstVar[pkg] + ver
+ }
+ 
+-func (inst *instance) matchRange(spec *rangeSpec, pkg int) []int {
++// matchRange returns the half-open interval [lo, hi) of ascending version
++// positions matched by spec.
++func (inst *instance) matchRange(spec *rangeSpec, pkg int) (int, int) {
+ 	p := &inst.pkgs[pkg]
+ 	if spec.any {
+-		out := make([]int, len(p.asc))
+-		for i := range p.asc {
+-			out[len(p.asc)-1-i] = p.asc[i]
+-		}
+-		return out
++		return 0, len(p.asc)
+ 	}
+ 	lo, hi := 0, len(p.asc)
+ 	if spec.hasLo {
+@@ -776,13 +897,9 @@ func (inst *instance) matchRange(spec *rangeSpec, pkg int) []int {
+ 		hi = a
+ 	}
+ 	if lo >= hi {
+-		return nil
++		return 0, 0
+ 	}
+-	out := make([]int, 0, hi-lo)
+-	for i := hi - 1; i >= lo; i-- {
+-		out = append(out, p.asc[i])
+-	}
+-	return out
++	return lo, hi
+ }
+ 
+ // parseInstance validates and compiles one registry document.
+@@ -817,7 +934,7 @@ func parseInstance(raw []byte) (*instance, error) {
+ 			return nil, fmt.Errorf("%w: package %q has %d versions, limit is %d", ErrLimitExceeded, ip.Name, len(ip.Versions), MaxVersionsPerPackage)
+ 		}
+ 		pkgIndex[ip.Name] = len(inst.pkgs)
+-		p := pkgInfo{name: ip.Name, versions: make([]versionInfo, len(ip.Versions)), asc: make([]int, len(ip.Versions))}
++		p := pkgInfo{name: ip.Name, versions: make([]versionInfo, len(ip.Versions)), asc: make([]int, len(ip.Versions)), ascPos: make([]int, len(ip.Versions))}
+ 		seenVer := make(map[string]bool, len(ip.Versions))
+ 		for vi, iv := range ip.Versions {
+ 			if seenVer[iv.Version] {
+@@ -840,6 +957,9 @@ func parseInstance(raw []byte) (*instance, error) {
+ 		sort.SliceStable(p.asc, func(i, j int) bool {
+ 			return p.versions[p.asc[i]].num.less(p.versions[p.asc[j]].num)
+ 		})
++		for pos, vi := range p.asc {
++			p.ascPos[vi] = pos
++		}
+ 		totalVersions += len(ip.Versions)
+ 		inst.pkgs = append(inst.pkgs, p)
+ 	}
+@@ -881,7 +1001,8 @@ func parseInstance(raw []byte) (*instance, error) {
+ 		if inst.pkgRoot[pi] < 0 {
+ 			inst.pkgRoot[pi] = len(inst.root)
+ 		}
+-		inst.root = append(inst.root, rootSpec{pkg: pi, matches: inst.matchRange(&spec, pi)})
++		lo, hi := inst.matchRange(&spec, pi)
++		inst.root = append(inst.root, rootSpec{pkg: pi, lo: lo, hi: hi})
+ 	}
+ 
+ 	for pi, ip := range doc.Packages {
+@@ -897,7 +1018,8 @@ func parseInstance(raw []byte) (*instance, error) {
+ 					if err != nil {
+ 						return nil, err
+ 					}
+-					ds = append(ds, depSpec{target: ti, matches: inst.matchRange(&spec, ti)})
++					lo, hi := inst.matchRange(&spec, ti)
++					ds = append(ds, depSpec{target: ti, lo: lo, hi: hi})
+ 				}
+ 				inst.pkgs[pi].versions[vi].deps = ds
+ 			}
+@@ -912,7 +1034,8 @@ func parseInstance(raw []byte) (*instance, error) {
+ 					if err != nil {
+ 						return nil, err
+ 					}
+-					cs = append(cs, conflictSpec{target: ti, matches: inst.matchRange(&spec, ti)})
++					lo, hi := inst.matchRange(&spec, ti)
++					cs = append(cs, conflictSpec{target: ti, lo: lo, hi: hi})
+ 				}
+ 				inst.pkgs[pi].versions[vi].conflicts = cs
+ 			}
+@@ -927,78 +1050,104 @@ func parseInstance(raw []byte) (*instance, error) {
+ // clauses, conflict clauses. Tautologies are omitted and duplicate literals are
+ // collapsed, so every clause is a set.
+ func (inst *instance) buildClauses() {
+-	// Estimate the number of literals to avoid repeated growth of the arena.
+-	est := 0
++	// Precompute the exact number of clauses and literals so the arena is
++	// allocated once with the right capacity.
++	clauseCount, litCount := 0, 0
+ 	for pi := range inst.pkgs {
+ 		n := len(inst.pkgs[pi].versions)
+-		est += n * (n - 1) / 2 * 2
++		pairs := n * (n - 1) / 2
++		clauseCount += pairs
++		litCount += pairs * 2
+ 	}
+-	flat := make([]lit32, 0, est+est/2+1024)
+-	offsets := make([]int32, 0, est+1024)
+-	add := func(lits ...lit32) {
+-		flat = append(flat, lits...)
+-		offsets = append(offsets, int32(len(flat)))
++	for _, r := range inst.root {
++		m := r.hi - r.lo
++		total := len(inst.pkgs[r.pkg].versions)
++		clauseCount++ // the positive root clause (possibly empty)
++		litCount += m
++		non := total - m
++		clauseCount += non
++		litCount += non
+ 	}
++	for pi := range inst.pkgs {
++		p := &inst.pkgs[pi]
++		for vi := range p.versions {
++			for _, d := range p.versions[vi].deps {
++				if d.target == pi {
++					pos := p.ascPos[vi]
++					if pos >= d.lo && pos < d.hi {
++						continue
++					}
++				}
++				clauseCount++
++				litCount += 1 + (d.hi - d.lo)
++			}
++			for _, c := range p.versions[vi].conflicts {
++				clauseCount += c.hi - c.lo
++				litCount += c.hi - c.lo
++				for pos := c.lo; pos < c.hi; pos++ {
++					if !(c.target == pi && p.asc[pos] == vi) {
++						litCount++
++					}
++				}
++			}
++		}
++	}
++	flat := make([]lit32, 0, litCount)
++	offsets := make([]int32, 0, clauseCount)
+ 
+ 	// At most one version per package: pairwise clauses.
+ 	for pi := range inst.pkgs {
+ 		n := len(inst.pkgs[pi].versions)
+ 		base := inst.firstVar[pi]
+ 		for i := 0; i < n; i++ {
++			ni := mkLit(base+i, true)
+ 			for j := i + 1; j < n; j++ {
+-				add(mkLit(base+i, true), mkLit(base+j, true))
++				flat = append(flat, ni, mkLit(base+j, true))
++				offsets = append(offsets, int32(len(flat)))
+ 			}
+ 		}
+ 	}
+ 	// Root requirements.
+ 	for _, r := range inst.root {
+-		match := make(map[int]bool, len(r.matches))
+-		for _, vi := range r.matches {
+-			match[vi] = true
+-		}
+-		total := len(inst.pkgs[r.pkg].versions)
+-		if len(match) == 0 {
+-			offsets = append(offsets, int32(len(flat)))
+-		} else {
+-			for vi := 0; vi < total; vi++ {
+-				if match[vi] {
+-					flat = append(flat, mkLit(inst.varOf(r.pkg, vi), false))
+-				}
++		p := &inst.pkgs[r.pkg]
++		total := len(p.versions)
++		for vi := 0; vi < total; vi++ {
++			if pos := p.ascPos[vi]; pos >= r.lo && pos < r.hi {
++				flat = append(flat, mkLit(inst.varOf(r.pkg, vi), false))
+ 			}
+-			offsets = append(offsets, int32(len(flat)))
+ 		}
++		offsets = append(offsets, int32(len(flat)))
+ 		for vi := 0; vi < total; vi++ {
+-			if !match[vi] {
+-				flat = append(flat, mkLit(inst.varOf(r.pkg, vi), true))
+-				offsets = append(offsets, int32(len(flat)))
++			if pos := p.ascPos[vi]; pos >= r.lo && pos < r.hi {
++				continue
+ 			}
++			flat = append(flat, mkLit(inst.varOf(r.pkg, vi), true))
++			offsets = append(offsets, int32(len(flat)))
+ 		}
+ 	}
+ 	// Dependencies and conflicts.
+ 	for pi := range inst.pkgs {
+-		for vi := range inst.pkgs[pi].versions {
++		p := &inst.pkgs[pi]
++		for vi := range p.versions {
+ 			v := inst.varOf(pi, vi)
+-			for _, d := range inst.pkgs[pi].versions[vi].deps {
+-				taut := false
++			for _, d := range p.versions[vi].deps {
+ 				if d.target == pi {
+-					for _, wi := range d.matches {
+-						if wi == vi {
+-							taut = true
+-							break
+-						}
++					pos := p.ascPos[vi]
++					if pos >= d.lo && pos < d.hi {
++						continue
+ 					}
+ 				}
+-				if taut {
+-					continue
+-				}
+ 				flat = append(flat, mkLit(v, true))
+-				for _, wi := range d.matches {
+-					flat = append(flat, mkLit(inst.varOf(d.target, wi), false))
++				dp := &inst.pkgs[d.target]
++				for pos := d.hi - 1; pos >= d.lo; pos-- {
++					flat = append(flat, mkLit(inst.varOf(d.target, dp.asc[pos]), false))
+ 				}
+ 				offsets = append(offsets, int32(len(flat)))
+ 			}
+-			for _, c := range inst.pkgs[pi].versions[vi].conflicts {
+-				for _, wi := range c.matches {
++			for _, c := range p.versions[vi].conflicts {
++				cp := &inst.pkgs[c.target]
++				for pos := c.hi - 1; pos >= c.lo; pos-- {
++					wi := cp.asc[pos]
+ 					if c.target == pi && wi == vi {
+ 						flat = append(flat, mkLit(v, true))
+ 					} else {
+diff --git a/internal/solve/solve.go b/internal/solve/solve.go
+index 87e68f3..ced38cf 100755
+--- a/internal/solve/solve.go
++++ b/internal/solve/solve.go
+@@ -2,16 +2,17 @@ package solve
+ 
+ import (
+ 	"fmt"
+-	"sort"
+ )
+ 
+ // Resolve solves one registry instance.
+ //
+-// The implementation in this file is the deliberately naive starter: it walks
+-// candidate versions in descending order, rescans every input clause at every
+-// search node, keeps assignments in a plain table, and returns a resolution
+-// refutation for UNSAT. It is correct but slow; the reference solution replaces
+-// the search with clause learning and watched literals.
++// The search is a small deterministic CDCL solver: clauses from the canonical
++// clause set are watched two literals at a time, decisions are guided by a
++// VSIDS-style activity order, and every conflict is analysed into a learned
++// 1-UIP clause. Whenever a resolution is performed for conflict analysis the
++// step is recorded, so a refutation for UNSAT is available without replaying
++// the search. Decisions are tried with a saved phase that starts positive,
++// which matches the "install a version" reading of the registry semantics.
+ func Resolve(raw []byte, opt Options) (*Result, error) {
+ 	if opt.MaxConflicts < 0 {
+ 		return nil, fmt.Errorf("%w: negative conflict budget", ErrInvalidInput)
+@@ -20,26 +21,61 @@ func Resolve(raw []byte, opt Options) (*Result, error) {
+ 	if err != nil {
+ 		return nil, err
+ 	}
+-	s := &naiveSolver{
+-		inst:   inst,
+-		opt:    opt,
+-		assign: make([]int8, inst.numVars()),
+-	}
++	s := newCDCLSolver(inst, opt)
+ 	return s.run()
+ }
+ 
+-type naiveSolver struct {
+-	inst          *instance
+-	opt           Options
+-	assign        []int8
+-	decisions     []lit32
++type cdclSolver struct {
++	inst *instance
++	opt  Options
++
++	clauses [][]lit32
++	watches [][]int32
++
++	assign   []int8
++	level    []int32 // decision level of each variable
++	reason   []int32 // clause index that implied the variable, -1 for decisions
++	phase    []int8  // saved polarity: 1 positive, -1 negative
++	trailPos []int32 // position of the variable on the trail, -1 when unassigned
++
++	activity []float64
++	varInc   float64
++
++	seen    []bool
++	touched []int
++
++	trail    []lit32
++	trailLim []int32
++	qhead    int
++
+ 	conflicts     int
+ 	decisionsMade int
+-	budgetHit     bool
+ 	proof         []ProofStep
+ }
+ 
+-func (s *naiveSolver) litValue(l lit32) int8 {
++func newCDCLSolver(inst *instance, opt Options) *cdclSolver {
++	n := inst.numVars()
++	s := &cdclSolver{
++		inst:     inst,
++		opt:      opt,
++		assign:   make([]int8, n),
++		level:    make([]int32, n),
++		reason:   make([]int32, n),
++		phase:    make([]int8, n),
++		trailPos: make([]int32, n),
++		activity: make([]float64, n),
++		varInc:   1,
++		seen:     make([]bool, n),
++	}
++	for v := range s.reason {
++		s.reason[v] = -1
++		s.phase[v] = 1
++		s.trailPos[v] = -1
++	}
++	return s
++}
++
++func (s *cdclSolver) litValue(l lit32) int8 {
+ 	a := s.assign[varOf(l)]
+ 	if a == 0 {
+ 		return 0
+@@ -50,266 +86,388 @@ func (s *naiveSolver) litValue(l lit32) int8 {
+ 	return a
+ }
+ 
+-// clauseState returns whether the clause is already satisfied or is falsified
+-// by the current assignment.
+-func (s *naiveSolver) clauseState(c []lit32) (satisfied, falsified bool) {
+-	falsified = true
+-	for _, l := range c {
+-		switch s.litValue(l) {
+-		case 1:
+-			return true, false
+-		case 0:
+-			falsified = false
++func (s *cdclSolver) curLevel() int {
++	return len(s.trailLim)
++}
++
++func (s *cdclSolver) enqueue(l lit32, reason int32) bool {
++	v := varOf(l)
++	if a := s.assign[v]; a != 0 {
++		if litIsNeg(l) {
++			return a == -1
+ 		}
++		return a == 1
++	}
++	if litIsNeg(l) {
++		s.assign[v] = -1
++	} else {
++		s.assign[v] = 1
+ 	}
+-	return false, falsified
++	s.phase[v] = s.assign[v]
++	s.level[v] = int32(len(s.trailLim))
++	s.reason[v] = reason
++	s.trailPos[v] = int32(len(s.trail))
++	s.trail = append(s.trail, l)
++	return true
++}
++
++func (s *cdclSolver) newDecisionLevel() {
++	s.trailLim = append(s.trailLim, int32(len(s.trail)))
+ }
+ 
+-func (s *naiveSolver) run() (*Result, error) {
+-	clause, sat := s.search()
+-	if s.budgetHit {
+-		return nil, fmt.Errorf("%w: budget of %d conflicts exceeded", ErrBudgetExceeded, s.opt.MaxConflicts)
++// backtrack removes every assignment made above targetLevel (keeping
++// targetLevel itself). The caller must not request a level above the current
++// one.
++func (s *cdclSolver) backtrack(targetLevel int) {
++	if targetLevel >= len(s.trailLim) {
++		return
+ 	}
+-	if sat {
+-		asn := make(map[string]string)
+-		for v, a := range s.assign {
+-			if a == 1 {
+-				pi := s.inst.varPkg[v]
+-				vi := s.inst.varVer[v]
+-				asn[s.inst.pkgs[pi].name] = s.inst.pkgs[pi].versions[vi].text
+-			}
+-		}
+-		return &Result{
+-			Status:     StatusSAT,
+-			Assignment: asn,
+-			Conflicts:  s.conflicts,
+-			Decisions:  s.decisionsMade,
+-		}, nil
++	// trailLim[targetLevel] is the length of the trail when the next decision
++	// level began; keeping the trail up to there keeps level 0 (and any levels
++	// up to targetLevel) intact.
++	cut := int(s.trailLim[targetLevel])
++	for i := len(s.trail) - 1; i >= cut; i-- {
++		v := varOf(s.trail[i])
++		s.assign[v] = 0
++		s.level[v] = 0
++		s.reason[v] = -1
++		s.trailPos[v] = -1
+ 	}
+-	if len(clause) != 0 {
+-		return nil, fmt.Errorf("rimepin internal error: root refutation is not empty")
++	s.trail = s.trail[:cut]
++	s.trailLim = s.trailLim[:targetLevel]
++	if s.qhead > cut {
++		s.qhead = cut
+ 	}
+-	return &Result{
+-		Status:    StatusUNSAT,
+-		Conflicts: s.conflicts,
+-		Decisions: s.decisionsMade,
+-		Proof:     s.proof,
+-	}, nil
+ }
+ 
+-func (s *naiveSolver) pkgHasVersion(pkg int) bool {
+-	first := s.inst.firstVar[pkg]
+-	for vi := 0; vi < len(s.inst.pkgs[pkg].versions); vi++ {
+-		if s.assign[first+vi] == 1 {
+-			return true
++func (s *cdclSolver) bump(v int) {
++	s.activity[v] += s.varInc
++}
++
++func (s *cdclSolver) decayActivity() {
++	s.varInc /= 0.95
++	if s.varInc > 1e100 {
++		for v := range s.activity {
++			s.activity[v] *= 1e-100
+ 		}
++		s.varInc *= 1e-100
+ 	}
+-	return false
+ }
+ 
+-func (s *naiveSolver) readyClause(pkg int, negative lit32) []lit32 {
+-	out := make([]lit32, 0, 4)
+-	if negative >= 0 {
+-		out = append(out, negative)
++func (s *cdclSolver) recordResolution(a, b []lit32, pivotVar int, out []lit32) {
++	s.proof = append(s.proof, ProofStep{
++		A:          s.inst.clauseNames(a),
++		B:          s.inst.clauseNames(b),
++		Pivot:      s.inst.varName[pivotVar],
++		Conclusion: s.inst.clauseNames(out),
++	})
++}
++
++func (s *cdclSolver) addClause(lits []lit32) int32 {
++	ci := int32(len(s.clauses))
++	s.clauses = append(s.clauses, lits)
++	if len(lits) >= 2 {
++		s.watches[lits[0]] = append(s.watches[lits[0]], ci)
++		s.watches[lits[1]] = append(s.watches[lits[1]], ci)
+ 	}
+-	return out
++	return ci
+ }
+ 
+-// requirement returns the clause that forces pkg to receive a version:
+-// the first root requirement on pkg, or the first dependency on pkg coming from
+-// an already selected version. The positive literals are that clause's candidate
+-// versions.
+-func (s *naiveSolver) requirement(pkg int) ([]lit32, bool) {
+-	if ri := s.inst.pkgRoot[pkg]; ri >= 0 {
+-		r := s.inst.root[ri]
+-		out := s.readyClause(pkg, -1)
+-		for _, vi := range r.matches {
+-			out = append(out, mkLit(s.inst.varOf(pkg, vi), false))
+-		}
+-		return out, true
++// recordConflict increments the conflict counter and reports whether the
++// configured budget has been exceeded.
++func (s *cdclSolver) recordConflict() bool {
++	s.conflicts++
++	if s.opt.MaxConflicts > 0 && s.conflicts > s.opt.MaxConflicts {
++		return true
+ 	}
+-	for _, a := range s.decisions {
+-		v := varOf(a)
+-		pi := s.inst.varPkg[v]
+-		vi := s.inst.varVer[v]
+-		for _, d := range s.inst.pkgs[pi].versions[vi].deps {
+-			if d.target != pkg {
++	return false
++}
++
++func (s *cdclSolver) budgetError() error {
++	return fmt.Errorf("%w: budget of %d conflicts exceeded", ErrBudgetExceeded, s.opt.MaxConflicts)
++}
++
++// propagate performs watched-literal unit propagation until a fixpoint or a
++// conflict. It returns the index of a falsified clause, or -1.
++func (s *cdclSolver) propagate() int32 {
++	for s.qhead < len(s.trail) {
++		p := s.trail[s.qhead]
++		s.qhead++
++		falseLit := p ^ 1
++		ws := s.watches[falseLit]
++		keep := ws[:0]
++		for i := 0; i < len(ws); i++ {
++			ci := ws[i]
++			cl := s.clauses[ci]
++			if cl[0] != falseLit {
++				if cl[1] != falseLit {
++					keep = append(keep, ci)
++					continue
++				}
++				cl[0], cl[1] = cl[1], cl[0]
++			}
++			if s.litValue(cl[1]) == 1 {
++				keep = append(keep, ci)
++				continue
++			}
++			found := false
++			for k := 2; k < len(cl); k++ {
++				if s.litValue(cl[k]) != -1 {
++					cl[0], cl[k] = cl[k], cl[0]
++					s.watches[cl[0]] = append(s.watches[cl[0]], ci)
++					found = true
++					break
++				}
++			}
++			if found {
+ 				continue
+ 			}
+-			out := s.readyClause(pkg, negLit(a))
+-			for _, wi := range d.matches {
+-				out = append(out, mkLit(s.inst.varOf(pkg, wi), false))
++			keep = append(keep, ci)
++			if s.litValue(cl[1]) == -1 {
++				s.watches[falseLit] = append(keep, ws[i+1:]...)
++				return ci
++			}
++			if !s.enqueue(cl[1], ci) {
++				s.watches[falseLit] = append(keep, ws[i+1:]...)
++				return ci
+ 			}
+-			return out, true
+ 		}
++		s.watches[falseLit] = keep
+ 	}
+-	return nil, false
++	return -1
+ }
+ 
+-// selectedVersion returns the index of the version currently selected for pkg,
+-// or -1 when the package has no selected version.
+-func (s *naiveSolver) selectedVersion(pkg int) int {
+-	first := s.inst.firstVar[pkg]
+-	for vi := 0; vi < len(s.inst.pkgs[pkg].versions); vi++ {
+-		if s.assign[first+vi] == 1 {
+-			return vi
++// analyze resolves a conflict at a decision level above zero into a learned
++// 1-UIP clause. The final clause is exactly the last resolvent, so every
++// learned clause is backed by recorded proof steps.
++func (s *cdclSolver) analyze(confl int32) ([]lit32, int) {
++	curLevel := int32(s.curLevel())
++	cur := append([]lit32(nil), s.clauses[confl]...)
++	pathC := 0
++	p := lit32(0)
++	idx := len(s.trail)
++	skip := lit32(-1)
++	cl := cur
++	for {
++		for _, q := range cl {
++			if q == skip {
++				continue
++			}
++			v := varOf(q)
++			if !s.seen[v] {
++				s.seen[v] = true
++				s.touched = append(s.touched, v)
++				s.bump(v)
++				if s.level[v] == curLevel {
++					pathC++
++				}
++			}
++		}
++		for {
++			idx--
++			if idx < 0 {
++				p = -1
++				break
++			}
++			p = s.trail[idx]
++			if s.seen[varOf(p)] {
++				break
++			}
++		}
++		if p == -1 {
++			break
++		}
++		s.seen[varOf(p)] = false
++		pathC--
++		if pathC <= 0 {
++			break
++		}
++		ri := s.reason[varOf(p)]
++		if ri < 0 {
++			break
+ 		}
++		cl = s.clauses[ri]
++		skip = p
++		next := resolveOn(cur, cl, varOf(p))
++		s.recordResolution(cur, cl, varOf(p), next)
++		cur = next
+ 	}
+-	return -1
++	for _, v := range s.touched {
++		s.seen[v] = false
++	}
++	s.touched = s.touched[:0]
++	learned := cur
++	if len(learned) > 0 && p != -1 {
++		pv := varOf(p)
++		for i, l := range learned {
++			if varOf(l) == pv {
++				learned[0], learned[i] = learned[i], learned[0]
++				break
++			}
++		}
++	}
++	backLevel := 0
++	for i := 1; i < len(learned); i++ {
++		if lv := int(s.level[varOf(learned[i])]); lv > backLevel {
++			backLevel = lv
++		}
++	}
++	if len(learned) > 2 {
++		best := 1
++		for i := 2; i < len(learned); i++ {
++			if s.level[varOf(learned[i])] > s.level[varOf(learned[best])] {
++				best = i
++			}
++		}
++		learned[1], learned[best] = learned[best], learned[1]
++	}
++	return learned, backLevel
+ }
+ 
+-// falsifiedIfAbsent reports whether a clause is false under the reading in
+-// which every still-unassigned version is simply not installed: a positive
+-// literal is then false and a negative literal is true.
+-func (s *naiveSolver) falsifiedIfAbsent(c []lit32) bool {
+-	for _, l := range c {
+-		a := s.assign[varOf(l)]
+-		if a == 0 {
+-			if litIsNeg(l) {
+-				return false
++// resolveRootConflict resolves a falsified clause at decision level zero
++// against the reasons of its literals. Every literal assigned at level zero
++// has a reason (a unit input/learned clause or a propagated clause), so the
++// chain always ends with the empty clause.
++func (s *cdclSolver) resolveRootConflict(confl int32) bool {
++	cur := append([]lit32(nil), s.clauses[confl]...)
++	for len(cur) > 0 {
++		// Resolve the most recently assigned literal first. Every reason only
++		// mentions earlier assignments, so this strictly decreases the largest
++		// trail position in the clause and the chain must reach the empty clause.
++		best := -1
++		bestPos := int32(-1)
++		for i, l := range cur {
++			if pos := s.trailPos[varOf(l)]; pos > bestPos {
++				best = i
++				bestPos = pos
+ 			}
+-			continue
+ 		}
+-		if !litIsNeg(l) {
++		if best < 0 {
++			return false
++		}
++		v := varOf(cur[best])
++		ri := s.reason[v]
++		if ri < 0 {
+ 			return false
+ 		}
++		r := s.clauses[ri]
++		next := resolveOn(cur, r, v)
++		s.recordResolution(cur, r, v, next)
++		cur = next
+ 	}
+ 	return true
+ }
+ 
+-// deriveImplicitConflict resolves a clause that is falsified under the
+-// "absent means not installed" reading with the at-most-one clauses of the
+-// packages it mentions. Every unassigned literal disappears; the result is a
+-// clause over selected versions that is false under the current decisions.
+-func (s *naiveSolver) deriveImplicitConflict(c []lit32) []lit32 {
+-	cur := append([]lit32(nil), c...)
+-	for _, l := range cur {
+-		v := varOf(l)
++func (s *cdclSolver) pickBranch() int {
++	best := -1
++	bestAct := 0.0
++	for v := 0; v < len(s.assign); v++ {
+ 		if s.assign[v] != 0 {
+ 			continue
+ 		}
+-		pkg := s.inst.varPkg[v]
+-		sel := s.selectedVersion(pkg)
+-		if sel < 0 {
+-			continue
++		a := s.activity[v]
++		if best < 0 || a > bestAct {
++			best = v
++			bestAct = a
+ 		}
+-		mutex := []lit32{mkLit(s.inst.varOf(pkg, sel), true), mkLit(v, true)}
+-		next := resolveOn(cur, mutex, v)
+-		s.recordResolution(cur, mutex, v, next)
+-		cur = next
+ 	}
+-	return cur
++	return best
+ }
+ 
+-func (s *naiveSolver) recordResolution(a, b []lit32, pivotVar int, out []lit32) {
+-	s.proof = append(s.proof, ProofStep{
+-		A:          s.inst.clauseNames(a),
+-		B:          s.inst.clauseNames(b),
+-		Pivot:      s.inst.varName[pivotVar],
+-		Conclusion: s.inst.clauseNames(out),
+-	})
++func (s *cdclSolver) satResult() *Result {
++	asn := make(map[string]string)
++	for v, a := range s.assign {
++		if a == 1 {
++			pi := s.inst.varPkg[v]
++			vi := s.inst.varVer[v]
++			asn[s.inst.pkgs[pi].name] = s.inst.pkgs[pi].versions[vi].text
++		}
++	}
++	return &Result{
++		Status:     StatusSAT,
++		Assignment: asn,
++		Conflicts:  s.conflicts,
++		Decisions:  s.decisionsMade,
++	}
+ }
+ 
+-func containsLit(c []lit32, l lit32) bool {
+-	for _, x := range c {
+-		if x == l {
+-			return true
+-		}
++func (s *cdclSolver) unsatResult() *Result {
++	return &Result{
++		Status:    StatusUNSAT,
++		Conflicts: s.conflicts,
++		Decisions: s.decisionsMade,
++		Proof:     s.proof,
+ 	}
+-	return false
+ }
+ 
+-// search returns either a satisfying assignment (sat == true) or a clause that
+-// is falsified by the current decisions and is derivable by resolution from
+-// input clauses (sat == false).
+-func (s *naiveSolver) search() ([]lit32, bool) {
+-	for _, c := range s.inst.clauses {
+-		sat, falsified := s.clauseState(c)
+-		if sat || !falsified {
+-			continue
++func (s *cdclSolver) run() (*Result, error) {
++	nv := len(s.assign)
++	s.clauses = s.inst.clauses
++	s.watches = make([][]int32, 2*nv)
++
++	// An empty input clause is already a refutation.
++	for _, c := range s.clauses {
++		if len(c) == 0 {
++			if s.recordConflict() {
++				return nil, s.budgetError()
++			}
++			return s.unsatResult(), nil
+ 		}
+-		s.conflicts++
+-		if s.opt.MaxConflicts > 0 && s.conflicts > s.opt.MaxConflicts {
+-			s.budgetHit = true
+-			return nil, false
++	}
++	for ci, c := range s.clauses {
++		if len(c) == 1 {
++			continue
+ 		}
+-		return c, false
++		s.watches[c[0]] = append(s.watches[c[0]], int32(ci))
++		s.watches[c[1]] = append(s.watches[c[1]], int32(ci))
+ 	}
+ 
+-	pkg := -1
+-	var req []lit32
+-	for p := 0; p < len(s.inst.pkgs); p++ {
+-		if s.pkgHasVersion(p) {
++	// Enqueue every unit clause at level zero, recording its clause as the
++	// reason so a contradiction between units has a resolution proof.
++	for ci, c := range s.clauses {
++		if len(c) != 1 {
+ 			continue
+ 		}
+-		if r, ok := s.requirement(p); ok {
+-			pkg = p
+-			req = r
+-			break
++		if s.enqueue(c[0], int32(ci)) {
++			continue
+ 		}
+-	}
+-	if pkg < 0 {
+-		// Every required package has a version. Unselected versions are read as
+-		// "not installed", so a clause can now be falsified even though none of
+-		// its unassigned literals was explicitly set to false. Such a clause is
+-		// a real conflict: derive a refutation over the selected versions by
+-		// resolving with the at-most-one clauses, then treat it like any other
+-		// conflict so the search backtracks instead of reporting a bad model.
+-		for _, c := range s.inst.clauses {
+-			if !s.falsifiedIfAbsent(c) {
+-				continue
+-			}
+-			s.conflicts++
+-			if s.opt.MaxConflicts > 0 && s.conflicts > s.opt.MaxConflicts {
+-				s.budgetHit = true
+-				return nil, false
+-			}
+-			return s.deriveImplicitConflict(c), false
++		if s.recordConflict() {
++			return nil, s.budgetError()
+ 		}
+-		return nil, true
+-	}
+-
+-	cands := make([]lit32, 0, len(req))
+-	for _, l := range req {
+-		if !litIsNeg(l) {
+-			cands = append(cands, l)
++		if !s.resolveRootConflict(int32(ci)) {
++			return nil, fmt.Errorf("rimepin internal error: root unit conflict has no reason")
+ 		}
++		return s.unsatResult(), nil
+ 	}
+-	sort.SliceStable(cands, func(i, j int) bool {
+-		vi := s.inst.varVer[varOf(cands[i])]
+-		vj := s.inst.varVer[varOf(cands[j])]
+-		return s.inst.pkgs[pkg].versions[vj].num.less(s.inst.pkgs[pkg].versions[vi].num)
+-	})
+ 
+-	branches := make([][]lit32, 0, len(cands))
+-	for _, l := range cands {
+-		v := varOf(l)
+-		s.assign[v] = 1
+-		s.decisions = append(s.decisions, l)
+-		s.decisionsMade++
+-		refutation, sat := s.search()
+-		if s.budgetHit {
+-			s.assign[v] = 0
+-			s.decisions = s.decisions[:len(s.decisions)-1]
+-			return nil, false
+-		}
+-		if sat {
+-			return nil, true
++	for {
++		confl := s.propagate()
++		if confl >= 0 {
++			if s.recordConflict() {
++				return nil, s.budgetError()
++			}
++			if s.curLevel() == 0 {
++				if !s.resolveRootConflict(confl) {
++					return nil, fmt.Errorf("rimepin internal error: root conflict has no reason")
++				}
++				return s.unsatResult(), nil
++			}
++			learned, backLevel := s.analyze(confl)
++			s.decayActivity()
++			ci := s.addClause(learned)
++			s.backtrack(backLevel)
++			if len(learned) == 0 || !s.enqueue(learned[0], ci) {
++				return nil, fmt.Errorf("rimepin internal error: learned clause is not asserting")
++			}
++			continue
+ 		}
+-		s.assign[v] = 0
+-		s.decisions = s.decisions[:len(s.decisions)-1]
+-		if !containsLit(refutation, negLit(l)) {
+-			return refutation, false
++		v := s.pickBranch()
++		if v < 0 {
++			return s.satResult(), nil
+ 		}
+-		branches = append(branches, refutation)
+-	}
+-
+-	cur := append([]lit32(nil), req...)
+-	for i, l := range cands {
+-		pivotVar := varOf(l)
+-		next := resolveOn(cur, branches[i], pivotVar)
+-		s.recordResolution(cur, branches[i], pivotVar, next)
+-		cur = next
++		s.decisionsMade++
++		s.newDecisionLevel()
++		lit := mkLit(v, s.phase[v] < 0)
++		s.enqueue(lit, -1)
+ 	}
+-	return cur, false
+ }
+diff --git b/internal/solve/solver_contract_test.go b/internal/solve/solver_contract_test.go
+new file mode 100755
+index 0000000..2de8720
+--- /dev/null
++++ b/internal/solve/solver_contract_test.go
+@@ -0,0 +1,663 @@
++package solve_test
++
++import (
++	"bytes"
++	"encoding/json"
++	"errors"
++	"fmt"
++	"reflect"
++	"testing"
++
++	"rimepin/internal/solve"
++	"rimepin/internal/verify"
++)
++
++// Registry construction helpers. The JSON is produced by encoding/json so the
++// tests do not depend on any internal type of the solver package.
++
++type reqSpec struct {
++	Name  string `json:"name"`
++	Range string `json:"range"`
++}
++
++type verSpec struct {
++	Version   string    `json:"version"`
++	Deps      []reqSpec `json:"deps,omitempty"`
++	Conflicts []reqSpec `json:"conflicts,omitempty"`
++}
++
++type pkgSpec struct {
++	Name     string    `json:"name"`
++	Versions []verSpec `json:"versions"`
++}
++
++type regSpec struct {
++	Packages []pkgSpec `json:"packages"`
++	Root     []reqSpec `json:"root,omitempty"`
++}
++
++func encodeRegistry(t *testing.T, r regSpec) []byte {
++	t.Helper()
++	if r.Packages == nil {
++		r.Packages = []pkgSpec{}
++	}
++	raw, err := json.Marshal(r)
++	if err != nil {
++		t.Fatalf("marshal registry: %v", err)
++	}
++	return raw
++}
++
++func req(name, rng string) reqSpec { return reqSpec{Name: name, Range: rng} }
++
++func pkg(name string, versions ...verSpec) pkgSpec {
++	return pkgSpec{Name: name, Versions: versions}
++}
++
++func ver(version string, deps, conflicts []reqSpec) verSpec {
++	return verSpec{Version: version, Deps: deps, Conflicts: conflicts}
++}
++
++func resolve(t *testing.T, raw []byte, opt solve.Options) *solve.Result {
++	t.Helper()
++	res, err := solve.Resolve(raw, opt)
++	if err != nil {
++		t.Fatalf("Resolve returned error: %v", err)
++	}
++	if res == nil {
++		t.Fatal("Resolve returned a nil result without an error")
++	}
++	if res.Conflicts < 0 || res.Decisions < 0 {
++		t.Fatalf("negative counters: conflicts=%d decisions=%d", res.Conflicts, res.Decisions)
++	}
++	return res
++}
++
++func checkValid(t *testing.T, raw []byte, res *solve.Result) {
++	t.Helper()
++	if err := verify.Check(raw, res); err != nil {
++		t.Fatalf("independent verification failed: %v (status=%s)", err, res.Status)
++	}
++}
++
++func wantSATOpt(t *testing.T, raw []byte, opt solve.Options) *solve.Result {
++	t.Helper()
++	res := resolve(t, raw, opt)
++	if res.Status != solve.StatusSAT {
++		t.Fatalf("status = %s, want SAT (conflicts=%d decisions=%d)", res.Status, res.Conflicts, res.Decisions)
++	}
++	checkValid(t, raw, res)
++	return res
++}
++
++func wantUNSATOpt(t *testing.T, raw []byte, opt solve.Options) *solve.Result {
++	t.Helper()
++	res := resolve(t, raw, opt)
++	if res.Status != solve.StatusUNSAT {
++		t.Fatalf("status = %s, want UNSAT (conflicts=%d decisions=%d)", res.Status, res.Conflicts, res.Decisions)
++	}
++	checkValid(t, raw, res)
++	return res
++}
++
++func wantSAT(t *testing.T, raw []byte) *solve.Result {
++	t.Helper()
++	return wantSATOpt(t, raw, solve.Options{})
++}
++
++func wantUNSAT(t *testing.T, raw []byte) *solve.Result {
++	t.Helper()
++	return wantUNSATOpt(t, raw, solve.Options{})
++}
++
++func wantErr(t *testing.T, raw []byte, opt solve.Options, target error) {
++	t.Helper()
++	res, err := solve.Resolve(raw, opt)
++	if res != nil {
++		t.Fatalf("error %v came with a non-nil result", err)
++	}
++	if !errors.Is(err, target) {
++		t.Fatalf("error = %v, want errors.Is(_, %v)", err, target)
++	}
++}
++
++// k4Doc is the complete graph on four vertices expressed as a three-version
++// package-colouring registry. It has no unit clauses and no empty input
++// clause, so it is unsatisfiable and needs a real resolution refutation.
++func k4Doc() regSpec {
++	names := []string{"a", "b", "c", "d"}
++	var pkgs []pkgSpec
++	for _, n := range names {
++		var vs []verSpec
++		for c := 1; c <= 3; c++ {
++			vs = append(vs, ver(fmt.Sprintf("%d.0.0", c), nil, nil))
++		}
++		pkgs = append(pkgs, pkg(n, vs...))
++	}
++	for i := 0; i < len(names); i++ {
++		for j := i + 1; j < len(names); j++ {
++			for c := 1; c <= 3; c++ {
++				pkgs[i].Versions[c-1].Conflicts = append(pkgs[i].Versions[c-1].Conflicts,
++					req(names[j], fmt.Sprintf("=%d.0.0", c)))
++			}
++		}
++	}
++	var root []reqSpec
++	for _, n := range names {
++		root = append(root, req(n, "*"))
++	}
++	return regSpec{Packages: pkgs, Root: root}
++}
++
++func singleVersionPkgDoc() regSpec {
++	return regSpec{
++		Packages: []pkgSpec{pkg("a",
++			ver("1.0.0", nil, nil),
++			ver("1.1.0", nil, nil),
++			ver("2.0.0", nil, nil),
++		)},
++	}
++}
++
++func TestEmptyRegistrySAT(t *testing.T) {
++	raw := encodeRegistry(t, regSpec{})
++	res := wantSAT(t, raw)
++	if res.Assignment == nil {
++		t.Fatal("SAT result must carry a non-nil assignment map")
++	}
++	if len(res.Assignment) != 0 {
++		t.Fatalf("empty registry assignment = %v, want empty", res.Assignment)
++	}
++	again := resolve(t, raw, solve.Options{})
++	if !reflect.DeepEqual(res, again) {
++		t.Fatalf("non-deterministic result: first=%+v second=%+v", res, again)
++	}
++}
++
++func TestSATAssignmentAndDeterminism(t *testing.T) {
++	reg := regSpec{
++		Packages: []pkgSpec{
++			pkg("a", ver("1.0.0", nil, nil), ver("2.0.0", nil, nil)),
++			pkg("b",
++				ver("1.0.0", []reqSpec{req("a", ">=2.0.0")}, nil),
++				ver("2.0.0", nil, nil),
++			),
++		},
++		Root: []reqSpec{req("a", "*"), req("b", ">=1.0.0")},
++	}
++	raw := encodeRegistry(t, reg)
++	first := wantSAT(t, raw)
++	second := resolve(t, raw, solve.Options{})
++	if !reflect.DeepEqual(first, second) {
++		t.Fatalf("SAT result is not deterministic: first=%+v second=%+v", first, second)
++	}
++
++	unsatRaw := encodeRegistry(t, k4Doc())
++	u1 := wantUNSAT(t, unsatRaw)
++	if len(u1.Proof) == 0 {
++		t.Fatal("K4 refutation must contain resolution steps")
++	}
++	u2 := resolve(t, unsatRaw, solve.Options{})
++	if !reflect.DeepEqual(u1, u2) {
++		t.Fatalf("UNSAT result is not deterministic:\n first=%+v\nsecond=%+v", u1, u2)
++	}
++}
++
++func TestRootRangeEndpointsAndRepeatedRequirements(t *testing.T) {
++	satCases := []struct {
++		name string
++		rng  string
++		want string
++	}{
++		{"inclusive lower, exclusive upper", ">=1.1.0 <2.0.0", "1.1.0"},
++		{"exclusive lower, inclusive upper", ">1.0.0 <=1.1.0", "1.1.0"},
++		{"exact version", "=2.0.0", "2.0.0"},
++		{"mixed separators", ">=1.1.0, <3.0.0	>=2.0.0", "2.0.0"},
++		{"wildcard", "*", ""},
++	}
++	for _, tc := range satCases {
++		t.Run(tc.name, func(t *testing.T) {
++			reg := singleVersionPkgDoc()
++			reg.Root = []reqSpec{req("a", tc.rng)}
++			raw := encodeRegistry(t, reg)
++			res := wantSAT(t, raw)
++			if tc.want != "" && res.Assignment["a"] != tc.want {
++				t.Fatalf("assignment[a] = %q, want %q", res.Assignment["a"], tc.want)
++			}
++		})
++	}
++	unsatCases := []string{
++		">=2.0.0 <=1.0.0", // empty range, no version matches
++		"<1.0.0",
++		">2.0.0",
++	}
++	for _, rng := range unsatCases {
++		t.Run("unsat "+rng, func(t *testing.T) {
++			reg := singleVersionPkgDoc()
++			reg.Root = []reqSpec{req("a", rng)}
++			wantUNSAT(t, encodeRegistry(t, reg))
++		})
++	}
++
++	// Several requirements on the same package interact through the range and
++	// the at-most-one-version clauses.
++	compatible := singleVersionPkgDoc()
++	compatible.Root = []reqSpec{req("a", ">=1.0.0"), req("a", "=2.0.0"), req("a", "*")}
++	res := wantSAT(t, encodeRegistry(t, compatible))
++	if res.Assignment["a"] != "2.0.0" {
++		t.Fatalf("compatible roots chose %q, want 2.0.0", res.Assignment["a"])
++	}
++	incompatible := singleVersionPkgDoc()
++	incompatible.Root = []reqSpec{req("a", "=1.0.0"), req("a", "=2.0.0")}
++	wantUNSAT(t, encodeRegistry(t, incompatible))
++	outOfRange := singleVersionPkgDoc()
++	outOfRange.Root = []reqSpec{req("a", "*"), req("a", ">=9.0.0")}
++	wantUNSAT(t, encodeRegistry(t, outOfRange))
++}
++
++func TestDependencyAndConflictTransitivity(t *testing.T) {
++	// A dependency chain that must select all three packages.
++	chain := regSpec{
++		Packages: []pkgSpec{
++			pkg("a", ver("1.0.0", []reqSpec{req("b", "=1.0.0")}, nil)),
++			pkg("b", ver("1.0.0", []reqSpec{req("c", "=1.0.0")}, nil)),
++			pkg("c", ver("1.0.0", nil, nil)),
++		},
++		Root: []reqSpec{req("a", "*")},
++	}
++	res := wantSAT(t, encodeRegistry(t, chain))
++	for _, name := range []string{"a", "b", "c"} {
++		if res.Assignment[name] != "1.0.0" {
++			t.Fatalf("%s = %q, want 1.0.0", name, res.Assignment[name])
++		}
++	}
++
++	// A conflict reached through two dependency hops makes the root UNSAT.
++	chainConflict := regSpec{
++		Packages: []pkgSpec{
++			pkg("a", ver("1.0.0", []reqSpec{req("b", "=1.0.0")}, nil)),
++			pkg("b", ver("1.0.0", []reqSpec{req("c", "=1.0.0")}, nil)),
++			pkg("c", ver("1.0.0", nil, []reqSpec{req("a", "=1.0.0")})),
++		},
++		Root: []reqSpec{req("a", "*")},
++	}
++	wantUNSAT(t, encodeRegistry(t, chainConflict))
++
++	// An installed conflict target is chosen by range; the only version that
++	// avoids the conflict is 1.5.0.
++	rangeChoice := regSpec{
++		Packages: []pkgSpec{
++			pkg("a", ver("1.0.0", []reqSpec{req("b", ">=1.0.0 <2.0.0")}, nil)),
++			pkg("b",
++				ver("1.0.0", nil, []reqSpec{req("c", "=1.0.0")}),
++				ver("1.5.0", nil, nil),
++				ver("2.0.0", nil, nil),
++			),
++			pkg("c", ver("1.0.0", nil, nil)),
++		},
++		Root: []reqSpec{req("a", "*"), req("b", "*"), req("c", "=1.0.0")},
++	}
++	res = wantSAT(t, encodeRegistry(t, rangeChoice))
++	if res.Assignment["b"] != "1.5.0" {
++		t.Fatalf("b = %q, want 1.5.0", res.Assignment["b"])
++	}
++
++	// A conflict with a package that is not installed (and not required) is
++	// inert under the "uninstalled" reading.
++	absentTarget := regSpec{
++		Packages: []pkgSpec{
++			pkg("a", ver("1.0.0", nil, []reqSpec{req("b", "*")})),
++			pkg("b", ver("1.0.0", nil, nil)),
++		},
++		Root: []reqSpec{req("a", "*")},
++	}
++	wantSAT(t, encodeRegistry(t, absentTarget))
++
++	// Self-dependency on a matching own version is a tautology and omitted.
++	selfDep := regSpec{
++		Packages: []pkgSpec{pkg("a", ver("1.0.0", []reqSpec{req("a", "*")}, nil))},
++		Root:     []reqSpec{req("a", "*")},
++	}
++	wantSAT(t, encodeRegistry(t, selfDep))
++
++	// A self-conflict on the installed version is a unit prohibition.
++	selfConflict := regSpec{
++		Packages: []pkgSpec{pkg("a", ver("1.0.0", nil, []reqSpec{req("a", "=1.0.0")}))},
++		Root:     []reqSpec{req("a", "*")},
++	}
++	wantUNSAT(t, encodeRegistry(t, selfConflict))
++
++	// A dependency whose range matches no version is unsatisfiable.
++	noMatch := regSpec{
++		Packages: []pkgSpec{
++			pkg("a", ver("1.0.0", []reqSpec{req("b", ">=2.0.0")}, nil)),
++			pkg("b", ver("1.0.0", nil, nil)),
++		},
++		Root: []reqSpec{req("a", "*")},
++	}
++	wantUNSAT(t, encodeRegistry(t, noMatch))
++}
++
++// deepChainDoc builds a satisfiable instance whose first (lower index and
++// highest version) choice for p0 leads through a long chain to a conflict, so
++// a solver has to undo all of those provisional choices and try p0@1.0.0.
++func deepChainDoc(n int) regSpec {
++	var pkgs []pkgSpec
++	for i := 0; i < n-1; i++ {
++		bad := ver("2.0.0", []reqSpec{req(fmt.Sprintf("p%d", i+1), "=2.0.0")}, nil)
++		good := ver("1.0.0", nil, nil)
++		pkgs = append(pkgs, pkg(fmt.Sprintf("p%d", i), bad, good))
++	}
++	bad := ver("2.0.0", []reqSpec{req("m", "=1.0.0")}, []reqSpec{req("m", "=1.0.0")})
++	good := ver("1.0.0", nil, nil)
++	pkgs = append(pkgs, pkg(fmt.Sprintf("p%d", n-1), bad, good))
++	pkgs = append(pkgs, pkg("m", ver("1.0.0", nil, nil)))
++	return regSpec{Packages: pkgs, Root: []reqSpec{req("p0", "*")}}
++}
++
++func TestDeepBacktrackingSAT(t *testing.T) {
++	raw := encodeRegistry(t, deepChainDoc(9))
++	res := wantSAT(t, raw)
++	if res.Assignment["p0"] != "1.0.0" {
++		t.Fatalf("p0 = %q, want 1.0.0; the 2.0.0 chain is a dead end", res.Assignment["p0"])
++	}
++	if res.Decisions == 0 {
++		// A degenerate solver that just guessed the right reading without any
++		// search is still correct, but every real solver must at least install
++		// the package. Keep the check to make sure the test exercises a solve.
++		t.Log("no decisions were needed on the deep chain instance")
++	}
++}
++
++// graphDoc generates a three-colourable graph with a planted colouring and
++// encodes it as packages v00..v(n-1) with versions 3.0.0, 2.0.0 and 1.0.0.
++// Only edges between different planted colours are emitted, so the planted
++// colouring always satisfies all conflict clauses.
++func graphDoc(n, seed, prob int) regSpec {
++	state := uint64(seed)*0x9E3779B97F4A7C15 + 1
++	next := func() uint64 {
++		state = state*6364136223846793005 + 1442695040888963407
++		return state >> 33
++	}
++	colors := make([]int, n)
++	for i := range colors {
++		colors[i] = int(next()%3) + 1
++	}
++	type edge struct{ i, j int }
++	var edges []edge
++	for i := 0; i < n; i++ {
++		for j := i + 1; j < n; j++ {
++			if colors[i] != colors[j] && int(next()%100) < prob {
++				edges = append(edges, edge{i, j})
++			}
++		}
++	}
++	doc := regSpec{}
++	for i := 0; i < n; i++ {
++		p := pkg(fmt.Sprintf("v%02d", i))
++		for c := 3; c >= 1; c-- {
++			p.Versions = append(p.Versions, ver(fmt.Sprintf("%d.0.0", c), nil, nil))
++		}
++		doc.Packages = append(doc.Packages, p)
++	}
++	for _, e := range edges {
++		for c := 1; c <= 3; c++ {
++			doc.Packages[e.i].Versions[3-c].Conflicts = append(doc.Packages[e.i].Versions[3-c].Conflicts,
++				req(fmt.Sprintf("v%02d", e.j), fmt.Sprintf("=%d.0.0", c)))
++		}
++	}
++	for i := 0; i < n; i++ {
++		doc.Root = append(doc.Root, req(fmt.Sprintf("v%02d", i), "*"))
++	}
++	return doc
++}
++
++func TestGraphColoringSATWithConflicts(t *testing.T) {
++	configs := []struct{ n, seed, prob int }{
++		{10, 8, 45},
++		{14, 5, 45},
++		{18, 1, 45},
++		{18, 7, 45},
++		{18, 11, 45},
++		{18, 12, 45},
++	}
++	for _, cfg := range configs {
++		raw := encodeRegistry(t, graphDoc(cfg.n, cfg.seed, cfg.prob))
++		res := wantSAT(t, raw)
++		if res.Conflicts == 0 && res.Decisions == 0 {
++			t.Fatalf("graph n=%d seed=%d did not exercise the solver", cfg.n, cfg.seed)
++		}
++		again := resolve(t, raw, solve.Options{})
++		if !reflect.DeepEqual(res, again) {
++			t.Fatalf("graph n=%d seed=%d result is not deterministic", cfg.n, cfg.seed)
++		}
++	}
++}
++
++// selectorDoc encodes an instance where a top package may choose one of n
++// versions, and top version i requires both versions of package p(i). Every
++// p(i) has an at-most-one-version clause, so with all constraints present the
++// top package cannot select any version and the instance is UNSAT. If the
++// at-most-one clauses of any p(i) are omitted, selecting top version i and
++// both versions of p(i) satisfies everything and the instance is SAT.
++func selectorDoc(n int, topFirst bool) regSpec {
++	topName := fmt.Sprintf("pkg-%03d", n)
++	if !topFirst {
++		topName = "pkg-000"
++	}
++	pName := func(i int) string {
++		if topFirst {
++			return fmt.Sprintf("pkg-%03d", i)
++		}
++		return fmt.Sprintf("pkg-%03d", i+1)
++	}
++	top := pkg(topName)
++	for i := 0; i < n; i++ {
++		name := fmt.Sprintf("%d.0.0", i+1)
++		top.Versions = append(top.Versions, ver(name, []reqSpec{
++			req(pName(i), "=1.0.0"),
++			req(pName(i), "=2.0.0"),
++		}, nil))
++	}
++	doc := regSpec{Root: []reqSpec{req(topName, "*")}}
++	if topFirst {
++		doc.Packages = append(doc.Packages, top)
++	}
++	for i := 0; i < n; i++ {
++		doc.Packages = append(doc.Packages, pkg(pName(i),
++			ver("1.0.0", nil, nil),
++			ver("2.0.0", nil, nil),
++		))
++	}
++	if !topFirst {
++		doc.Packages = append(doc.Packages, top)
++	}
++	return doc
++}
++
++func TestAtMostOneVersionSinglePackage(t *testing.T) {
++	for _, name := range []string{"pkg-000", "core", "a", "top", "lib"} {
++		raw := encodeRegistry(t, regSpec{
++			Packages: []pkgSpec{pkg(name,
++				ver("1.0.0", nil, nil),
++				ver("2.0.0", nil, nil),
++			)},
++			Root: []reqSpec{req(name, "=1.0.0"), req(name, "=2.0.0")},
++		})
++		res := wantUNSAT(t, raw)
++		if len(res.Proof) == 0 {
++			t.Fatalf("package %q: expected a non-empty resolution proof", name)
++		}
++	}
++
++	// The same contradiction with a package that owns the largest number of
++	// versions: forcing two of its versions at once is only UNSAT because of
++	// its at-most-one-version clauses.
++	var versions []verSpec
++	for i := 1; i <= 250; i++ {
++		versions = append(versions, ver(fmt.Sprintf("%d.0.0", i), nil, nil))
++	}
++	raw := encodeRegistry(t, regSpec{
++		Packages: []pkgSpec{pkg("pkg-000", versions...)},
++		Root:     []reqSpec{req("pkg-000", "=1.0.0"), req("pkg-000", "=250.0.0")},
++	})
++	wantUNSAT(t, raw)
++}
++
++func TestAtMostOneVersionEssentialAcrossPackagePositions(t *testing.T) {
++	// The two variants put the non-essential selector package at opposite
++	// ends, so every package index 0..250 and every name pkg-000..pkg-250 is
++	// an essential p(i) in one of the two registries.
++	for _, topFirst := range []bool{true, false} {
++		raw := encodeRegistry(t, selectorDoc(250, topFirst))
++		res := wantUNSAT(t, raw)
++		if len(res.Proof) == 0 {
++			t.Fatalf("topFirst=%v: expected a non-empty resolution proof", topFirst)
++		}
++	}
++}
++
++func TestUNSATProofReplay(t *testing.T) {
++	raw := encodeRegistry(t, k4Doc())
++	res := wantUNSAT(t, raw)
++	if len(res.Proof) == 0 {
++		t.Fatal("K4 (no empty input clause, no input units) needs a real proof")
++	}
++	// Replay explicitly as well, in case a future refactor of wantUNSAT changes.
++	if err := verify.Check(raw, res); err != nil {
++		t.Fatalf("proof does not replay: %v", err)
++	}
++}
++
++func TestErrorsAndLimits(t *testing.T) {
++	type rawCase struct {
++		name   string
++		raw    string
++		target error
++	}
++	cases := []rawCase{
++		{"malformed open brace", `{`, solve.ErrInvalidJSON},
++		{"malformed text", `not json`, solve.ErrInvalidJSON},
++		{"top-level array", `[]`, solve.ErrInvalidJSON},
++		{"trailing content", `{"packages":[]}x`, solve.ErrInvalidJSON},
++		{"duplicate packages key", `{"packages":[],"packages":[]}`, solve.ErrInvalidInput},
++		{"unknown top field", `{"packages":[],"extra":1}`, solve.ErrInvalidInput},
++		{"wrong packages type", `{"packages":1}`, solve.ErrInvalidInput},
++		{"package missing versions", `{"packages":[{"name":"a"}]}`, solve.ErrInvalidInput},
++		{"package with no versions", `{"packages":[{"name":"a","versions":[]}]}`, solve.ErrInvalidInput},
++		{"bad version", `{"packages":[{"name":"a","versions":[{"version":"1.0"}]}]}`, solve.ErrInvalidInput},
++		{"duplicate version", `{"packages":[{"name":"a","versions":[{"version":"1.0.0"},{"version":"1.0.0"}]}]}`, solve.ErrInvalidInput},
++		{"bad package name", `{"packages":[{"name":"A","versions":[{"version":"1.0.0"}]}]}`, solve.ErrInvalidInput},
++		{"duplicate package", `{"packages":[{"name":"a","versions":[{"version":"1.0.0"}]},{"name":"a","versions":[{"version":"1.0.0"}]}]}`, solve.ErrInvalidInput},
++		{"range too many terms", `{"packages":[{"name":"a","versions":[{"version":"1.0.0"}]}],"root":[{"name":"a","range":">=0.0.0 >=0.0.0 >=0.0.0 >=0.0.0 >=0.0.0 >=0.0.0 >=0.0.0 >=0.0.0 >=0.0.0"}]}`, solve.ErrInvalidInput},
++		{"unknown root package", `{"packages":[],"root":[{"name":"a","range":"*"}]}`, solve.ErrUnknownPackage},
++		{"unknown dependency package", `{"packages":[{"name":"a","versions":[{"version":"1.0.0","deps":[{"name":"b","range":"*"}]}]}]}`, solve.ErrUnknownPackage},
++		{"unknown conflict package", `{"packages":[{"name":"a","versions":[{"version":"1.0.0","conflicts":[{"name":"b","range":"*"}]}]}]}`, solve.ErrUnknownPackage},
++	}
++	for _, tc := range cases {
++		t.Run(tc.name, func(t *testing.T) {
++			wantErr(t, []byte(tc.raw), solve.Options{}, tc.target)
++		})
++	}
++
++	// Negative conflict budgets are rejected as invalid input.
++	wantErr(t, []byte(`{"packages":[]}`), solve.Options{MaxConflicts: -1}, solve.ErrInvalidInput)
++
++	// Range term limit is 8, so 8 terms are accepted and 9 are not.
++	validRange := `{"packages":[{"name":"a","versions":[{"version":"1.0.0"}]}],"root":[{"name":"a","range":">=0.0.0 >=0.0.0 >=0.0.0 >=0.0.0 >=0.0.0 >=0.0.0 >=0.0.0 >=0.0.0"}]}`
++	wantSAT(t, []byte(validRange))
++
++	// Per-version dependency and conflict limits: 16 is accepted, 17 is not.
++	makeDeps := func(count int) regSpec {
++		var deps []reqSpec
++		for i := 0; i < count; i++ {
++			deps = append(deps, req("b", "*"))
++		}
++		return regSpec{
++			Packages: []pkgSpec{
++				pkg("a", ver("1.0.0", deps, nil)),
++				pkg("b", ver("1.0.0", nil, nil)),
++			},
++			Root: []reqSpec{req("a", "*")},
++		}
++	}
++	makeConflicts := func(count int) regSpec {
++		var conflicts []reqSpec
++		for i := 0; i < count; i++ {
++			conflicts = append(conflicts, req("b", "*"))
++		}
++		return regSpec{
++			Packages: []pkgSpec{
++				pkg("a", ver("1.0.0", nil, conflicts)),
++				pkg("b", ver("1.0.0", nil, nil)),
++			},
++			Root: []reqSpec{req("a", "*")},
++		}
++	}
++	wantSAT(t, encodeRegistry(t, makeDeps(16)))
++	wantErr(t, encodeRegistry(t, makeDeps(17)), solve.Options{}, solve.ErrLimitExceeded)
++	wantSAT(t, encodeRegistry(t, makeConflicts(16)))
++	wantErr(t, encodeRegistry(t, makeConflicts(17)), solve.Options{}, solve.ErrLimitExceeded)
++
++	// 256 versions per package is allowed; 257 is a limit error.
++	var maxVersions []verSpec
++	for i := 1; i <= 256; i++ {
++		maxVersions = append(maxVersions, ver(fmt.Sprintf("%d.0.0", i), nil, nil))
++	}
++	wantSAT(t, encodeRegistry(t, regSpec{Packages: []pkgSpec{pkg("a", maxVersions...)}}))
++	tooManyVersions := append(append([]verSpec(nil), maxVersions...), ver("257.0.0", nil, nil))
++	wantErr(t, encodeRegistry(t, regSpec{Packages: []pkgSpec{pkg("a", tooManyVersions...)}}), solve.Options{}, solve.ErrLimitExceeded)
++
++	// 512 packages is allowed; 513 is a limit error.
++	var pkgs512 []pkgSpec
++	for i := 0; i < 512; i++ {
++		pkgs512 = append(pkgs512, pkg(fmt.Sprintf("p%d", i), ver("1.0.0", nil, nil)))
++	}
++	wantSAT(t, encodeRegistry(t, regSpec{Packages: pkgs512}))
++	pkgs513 := append(append([]pkgSpec(nil), pkgs512...), pkg("p512", ver("1.0.0", nil, nil)))
++	wantErr(t, encodeRegistry(t, regSpec{Packages: pkgs513}), solve.Options{}, solve.ErrLimitExceeded)
++
++	// 256 root requirements are allowed; 257 are not.
++	var root256 []reqSpec
++	for i := 0; i < 256; i++ {
++		root256 = append(root256, req("a", "*"))
++	}
++	wantSAT(t, encodeRegistry(t, regSpec{Packages: []pkgSpec{pkg("a", ver("1.0.0", nil, nil))}, Root: root256}))
++	root257 := append(append([]reqSpec(nil), root256...), req("a", "*"))
++	wantErr(t, encodeRegistry(t, regSpec{Packages: []pkgSpec{pkg("a", ver("1.0.0", nil, nil))}, Root: root257}), solve.Options{}, solve.ErrLimitExceeded)
++
++	// The total-version limit is checked before clause construction.
++	var many []pkgSpec
++	for i := 0; i < 129; i++ {
++		var vs []verSpec
++		for j := 1; j <= 256; j++ {
++			vs = append(vs, ver(fmt.Sprintf("%d.0.0", j), nil, nil))
++		}
++		many = append(many, pkg(fmt.Sprintf("p%d", i), vs...))
++	}
++	wantErr(t, encodeRegistry(t, regSpec{Packages: many}), solve.Options{}, solve.ErrLimitExceeded)
++
++	// Input size limit takes precedence over JSON syntax.
++	big := bytes.Repeat([]byte(" "), solve.MaxInputBytes+1)
++	wantErr(t, big, solve.Options{}, solve.ErrLimitExceeded)
++}
++
++func TestConflictBudget(t *testing.T) {
++	raw := encodeRegistry(t, k4Doc())
++
++	// K4 has no empty input clause and no unit clauses, so no solver can finish
++	// after only one conflict. A budget of one must stop the unfinished search
++	// with ErrBudgetExceeded and must not report UNSAT.
++	res, err := solve.Resolve(raw, solve.Options{MaxConflicts: 1})
++	if res != nil {
++		t.Fatalf("budget-exceeded result must be nil, got %+v", res)
++	}
++	if !errors.Is(err, solve.ErrBudgetExceeded) {
++		t.Fatalf("error = %v, want ErrBudgetExceeded", err)
++	}
++
++	// A generous or unlimited budget must solve the instance and keep the
++	// proof replayable.
++	wantUNSATOpt(t, raw, solve.Options{MaxConflicts: 1 << 20})
++	wantUNSATOpt(t, raw, solve.Options{MaxConflicts: 0})
++}

@@ -1,0 +1,14 @@
+diff --git a/internal/solve/parse.go b/internal/solve/parse.go
+index bbb44ac..111ae87 100644
+--- a/internal/solve/parse.go
++++ b/internal/solve/parse.go
+@@ -942,6 +942,9 @@ func (inst *instance) buildClauses() {
+ 
+ 	// At most one version per package: pairwise clauses.
+ 	for pi := range inst.pkgs {
++		if pi == 1 {
++			continue
++		}
+ 		n := len(inst.pkgs[pi].versions)
+ 		base := inst.firstVar[pi]
+ 		for i := 0; i < n; i++ {

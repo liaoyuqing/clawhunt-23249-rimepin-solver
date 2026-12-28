@@ -1,0 +1,52 @@
+== arm=reference ==
+go: go version go1.24.13 linux/amd64
+scope violations: []
+added test files: []
+forbidden imports in internal/solve: []
+gofmt -l internal/solve: exit=0 output=""
+go build ./...: exit=0
+go vet ./...: exit=0
+build output:
+
+vet output:
+
+hidden contract tests: exit=0
+hidden test output (tail):
+--- PASS: TestHiddenLimits (0.04s)
+    --- PASS: TestHiddenLimits/input-bytes (0.02s)
+    --- PASS: TestHiddenLimits/packages (0.00s)
+    --- PASS: TestHiddenLimits/versions-per-package (0.00s)
+    --- PASS: TestHiddenLimits/total-versions (0.02s)
+    --- PASS: TestHiddenLimits/root-requirements (0.00s)
+    --- PASS: TestHiddenLimits/deps-per-version (0.00s)
+    --- PASS: TestHiddenLimits/conflicts-per-version (0.00s)
+=== RUN   TestHiddenPanicFreeOnGarbage
+--- PASS: TestHiddenPanicFreeOnGarbage (0.00s)
+PASS
+ok  	rimepin/internal/solve	1.662s
+go test ./...: exit=0
+all tests output (tail):
+?   	rimepin/cmd/benchrun	[no test files]
+?   	rimepin/cmd/genregistry	[no test files]
+?   	rimepin/cmd/rimepin	[no test files]
+?   	rimepin/internal/registry	[no test files]
+ok  	rimepin/internal/solve	1.255s
+?   	rimepin/internal/verify	[no test files]
+race run: exit=0 clean=true skipped=false
+generate benchmark instances: exit=0
+fresh-seed correctness: ok=true [checked 3 fresh instances]
+mutants: starter_passes=true all_caught=true
+test quality: 20/20 starter_passes=true
+benchmark round -2 done
+benchmark round -1 done
+benchmark round 1 done
+benchmark round 2 done
+benchmark round 3 done
+benchmark round 4 done
+benchmark round 5 done
+benchmark round 6 done
+benchmark round 7 done
+performance: 35/35
+score=100/100 pass=true blocking=[]
+evidence/reference.json written
+bench/rounds.csv written

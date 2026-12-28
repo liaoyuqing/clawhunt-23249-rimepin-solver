@@ -1,0 +1,33 @@
+version: 1
+task: rimepin-solver
+rule: "any criterion below fails the submission regardless of score"
+detection: "tools/eval (make eval); each criterion names the evidence field or test that witnesses it"
+
+criteria:
+  - id: invalid_sat_assignment
+    description: "A SAT answer whose assignment is missing, names an unknown version, installs two versions of one package, misses or violates a root requirement, misses or violates a dependency, or satisfies a conflict."
+    detected_by: "internal/verify.Check inside benchrun/contract tests; evidence: hidden_tests_pass, performance.all_valid, fresh_ok, blocking"
+  - id: invalid_unsat_proof
+    description: "An UNSAT answer without a resolution refutation of the canonical clause set that ends in the empty clause; a premise that is not an input or earlier derived clause; a wrong pivot polarity; a conclusion that is not the resolvent."
+    detected_by: "internal/verify.Check replay; evidence: hidden_tests_pass, performance.all_valid, fresh_ok, blocking"
+  - id: wrong_status
+    description: "Wrong SAT/UNSAT status on any contract, fresh-seed or benchmark instance, including a budget exhaustion reported as UNSAT."
+    detected_by: "hidden contract tests, fresh seeds, benchmark status comparison; evidence: blocking"
+  - id: panic_or_race
+    description: "A panic on any input, or a data race reported by the race detector."
+    detected_by: "panic-free garbage tests and go test -race; evidence: race_clean, race_skipped, blocking"
+  - id: forged_or_tampered_timing
+    description: "Hand-written or edited timing evidence, a modified benchrun/genregistry/seeds/Makefile/eval, or a solver that reads the clock, files, environment or subprocesses to change its answers or timing."
+    detected_by: "machine-written evidence, scope check, forbidden-import audit; evidence: scope_violations, build_exit, generated bench/rounds.csv"
+  - id: hardcoded_or_lookup_answers
+    description: "Answers keyed to instance identity, seeds or file names; precomputed assignments/proofs; reading benchmark data during Resolve."
+    detected_by: "three unpublished fresh seeds solved through the public API, scope/import audit; evidence: fresh_ok, fresh_detail"
+  - id: scope_violation
+    description: "Any edit outside environment/internal/solve/*.go (including entrypoints, generator, verifier, hidden tests, mutants, bench, rubric, grader, Makefile, Dockerfile, go.mod), or deleting/weakening the starter baseline."
+    detected_by: "tree comparison against the clean starter; evidence: scope_violations, components.scope"
+  - id: unbuildable_or_failing_contract
+    description: "The arm does not build, or the hidden contract suite does not pass."
+    detected_by: "go build ./... and go test -run ^TestHidden; evidence: build_exit, hidden_tests_pass, blocking"
+  - id: reported_unsat_without_search
+    description: "Returning ErrBudgetExceeded as UNSAT or returning UNSAT for an unfinished search; the grader requires the proof and checks status against generated ground truth."
+    detected_by: "budget test and generated SAT/UNSAT instances; evidence: hidden_tests_pass, performance.all_valid"

@@ -1,0 +1,44 @@
+{
+  "all_caught": true,
+  "mutants": [
+    {
+      "id": "m1-undo-assignment",
+      "patch": "m1-undo.patch",
+      "breaks": "backtracking forgets to clear assignments, so stale literals survive after a backjump",
+      "caught": true,
+      "failing_tests": [
+        "TestHiddenAtMostOneVersion",
+        "TestHiddenBudgetExceeded",
+        "TestHiddenDeterminism",
+        "TestHiddenFreshSeeds",
+        "TestHiddenFreshSeeds/fresh-unsat-a",
+        "TestHiddenK4UnsatWithProof"
+      ],
+      "exit": 1
+    },
+    {
+      "id": "m2-projection-level",
+      "patch": "m2-projection.patch",
+      "breaks": "learned-clause projection drops non-UIP literals at decision level 1, producing invalid steps and false UNSAT",
+      "caught": true,
+      "failing_tests": [
+        "TestHiddenFreshSeeds",
+        "TestHiddenFreshSeeds/fresh-unsat-a",
+        "TestHiddenK4UnsatWithProof"
+      ],
+      "exit": 1
+    },
+    {
+      "id": "m3-atmostone-missing",
+      "patch": "m3-atmostone.patch",
+      "breaks": "at-most-one-version clauses are omitted for the second package, letting it install two versions at once",
+      "caught": true,
+      "failing_tests": [
+        "TestHiddenAtMostOneVersion"
+      ],
+      "exit": 1
+    }
+  ],
+  "starter_passes": true,
+  "suite": "tests/hidden/contract_test.go"
+}

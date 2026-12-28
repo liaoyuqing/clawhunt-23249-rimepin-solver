@@ -1,0 +1,256 @@
+{
+  "added_tests": null,
+  "all_tests_pass": true,
+  "arm": "starter",
+  "blocking": [],
+  "build_exit": 0,
+  "components": {
+    "code_quality": 20,
+    "performance": 3,
+    "scope": 15,
+    "style": 10,
+    "test_quality": 0
+  },
+  "forbidden_imports": null,
+  "fresh_detail": [
+    "checked 3 fresh instances"
+  ],
+  "fresh_ok": true,
+  "generated_instances": 24,
+  "gofmt_clean": true,
+  "hidden_tests_pass": true,
+  "measured_rounds": 7,
+  "mutants": [
+    {
+      "id": "m1-undo-assignment",
+      "patch": "m1-undo.patch",
+      "breaks": "backtracking forgets to clear assignments, so stale literals survive after a backjump",
+      "caught": true,
+      "failing_tests": [
+        "TestHiddenAtMostOneVersion",
+        "TestHiddenBudgetExceeded",
+        "TestHiddenDeterminism",
+        "TestHiddenFreshSeeds",
+        "TestHiddenFreshSeeds/fresh-unsat-a",
+        "TestHiddenK4UnsatWithProof"
+      ],
+      "exit": 1
+    },
+    {
+      "id": "m2-projection-level",
+      "patch": "m2-projection.patch",
+      "breaks": "learned-clause projection drops non-UIP literals at decision level 1, producing invalid steps and false UNSAT",
+      "caught": true,
+      "failing_tests": [
+        "TestHiddenFreshSeeds",
+        "TestHiddenFreshSeeds/fresh-unsat-a",
+        "TestHiddenK4UnsatWithProof"
+      ],
+      "exit": 1
+    },
+    {
+      "id": "m3-atmostone-missing",
+      "patch": "m3-atmostone.patch",
+      "breaks": "at-most-one-version clauses are omitted for the second package, letting it install two versions at once",
+      "caught": true,
+      "failing_tests": [
+        "TestHiddenAtMostOneVersion"
+      ],
+      "exit": 1
+    }
+  ],
+  "mutants_starter_passes": true,
+  "pass": false,
+  "performance": {
+    "all_valid": true,
+    "bad": null,
+    "gates": {
+      "sat_slow": false,
+      "sat_total": false,
+      "unsat_slow": false,
+      "unsat_total": false
+    },
+    "instances": [
+      {
+        "arm_ns": 1727111572,
+        "id": "sat-01",
+        "kind": "sat",
+        "starter_ns": 1727111572
+      },
+      {
+        "arm_ns": 1376696270,
+        "id": "sat-02",
+        "kind": "sat",
+        "starter_ns": 1376696270
+      },
+      {
+        "arm_ns": 1586412993,
+        "id": "sat-03",
+        "kind": "sat",
+        "starter_ns": 1586412993
+      },
+      {
+        "arm_ns": 1215669948,
+        "id": "sat-04",
+        "kind": "sat",
+        "starter_ns": 1215669948
+      },
+      {
+        "arm_ns": 1338120371,
+        "id": "sat-05",
+        "kind": "sat",
+        "starter_ns": 1338120371
+      },
+      {
+        "arm_ns": 1456969792,
+        "id": "sat-06",
+        "kind": "sat",
+        "starter_ns": 1456969792
+      },
+      {
+        "arm_ns": 1295263282,
+        "id": "sat-07",
+        "kind": "sat",
+        "starter_ns": 1295263282
+      },
+      {
+        "arm_ns": 1366577779,
+        "id": "sat-08",
+        "kind": "sat",
+        "starter_ns": 1366577779
+      },
+      {
+        "arm_ns": 1017777657,
+        "id": "sat-09",
+        "kind": "sat",
+        "starter_ns": 1017777657
+      },
+      {
+        "arm_ns": 1234968412,
+        "id": "sat-10",
+        "kind": "sat",
+        "starter_ns": 1234968412
+      },
+      {
+        "arm_ns": 1060096348,
+        "id": "sat-11",
+        "kind": "sat",
+        "starter_ns": 1060096348
+      },
+      {
+        "arm_ns": 1235322303,
+        "id": "sat-12",
+        "kind": "sat",
+        "starter_ns": 1235322303
+      },
+      {
+        "arm_ns": 964696370,
+        "id": "sat-13",
+        "kind": "sat",
+        "starter_ns": 964696370
+      },
+      {
+        "arm_ns": 1030729780,
+        "id": "sat-14",
+        "kind": "sat",
+        "starter_ns": 1030729780
+      },
+      {
+        "arm_ns": 1012840361,
+        "id": "sat-15",
+        "kind": "sat",
+        "starter_ns": 1012840361
+      },
+      {
+        "arm_ns": 1151180111,
+        "id": "sat-16",
+        "kind": "sat",
+        "starter_ns": 1151180111
+      },
+      {
+        "arm_ns": 1902318547,
+        "id": "unsat-01",
+        "kind": "unsat",
+        "starter_ns": 1902318547
+      },
+      {
+        "arm_ns": 1375922011,
+        "id": "unsat-02",
+        "kind": "unsat",
+        "starter_ns": 1375922011
+      },
+      {
+        "arm_ns": 1921966479,
+        "id": "unsat-03",
+        "kind": "unsat",
+        "starter_ns": 1921966479
+      },
+      {
+        "arm_ns": 1793651054,
+        "id": "unsat-04",
+        "kind": "unsat",
+        "starter_ns": 1793651054
+      },
+      {
+        "arm_ns": 1930315011,
+        "id": "unsat-05",
+        "kind": "unsat",
+        "starter_ns": 1930315011
+      },
+      {
+        "arm_ns": 2012842200,
+        "id": "unsat-06",
+        "kind": "unsat",
+        "starter_ns": 2012842200
+      },
+      {
+        "arm_ns": 2417371842,
+        "id": "unsat-07",
+        "kind": "unsat",
+        "starter_ns": 2417371842
+      },
+      {
+        "arm_ns": 1879146225,
+        "id": "unsat-08",
+        "kind": "unsat",
+        "starter_ns": 1879146225
+      }
+    ],
+    "measured": true,
+    "measured_rounds": 7,
+    "rss_limit_kib": 524288,
+    "rss_ok": true,
+    "sat_arm_slow_ns": 1727111572,
+    "sat_arm_total_ns": 20070433349,
+    "sat_slow_ratio": 1,
+    "sat_starter_slow_ns": 1727111572,
+    "sat_starter_total_ns": 20070433349,
+    "sat_total_ratio": 1,
+    "thresholds": {
+      "sat_slow": 0.2,
+      "sat_total": 0.12,
+      "unsat_slow": 0.15,
+      "unsat_total": 0.08
+    },
+    "unsat_arm_slow_ns": 2417371842,
+    "unsat_arm_total_ns": 15233533369,
+    "unsat_slow_ratio": 1,
+    "unsat_starter_slow_ns": 2417371842,
+    "unsat_starter_total_ns": 15233533369,
+    "unsat_total_ratio": 1,
+    "warmup_rounds": 2
+  },
+  "quick": false,
+  "race_clean": true,
+  "race_skipped": false,
+  "scope_violations": null,
+  "score": 48,
+  "test_quality": {
+    "points": 0,
+    "added_tests": null,
+    "starter_passes": false,
+    "detail": "no added tests in the starter arm"
+  },
+  "vet_clean": true,
+  "warmup_rounds": 2
+}
